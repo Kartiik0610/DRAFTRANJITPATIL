@@ -6,122 +6,24 @@
  * Connected Google Spreadsheet:
  * https://docs.google.com/spreadsheets/d/1U1KprLs8r4nQ-2Yd0yRM4KSf_-ba54ZLVFpU-FdEoqg/edit?gid=0#gid=0
  *
- * Tabs:
- * 1. "Questions" (gid=0 / First Tab) -> Editable survey questions
- * 2. "Responses"                    -> Collected student survey ratings & comments
+ * Tab 1 (gid=0):
+ *   Row 1: Subject | <Subject Name (Subject Code)>
+ *   Row 2: Question | Option
+ *   Row 3:          | A | B | C | D | E
+ *   Row 4+: <Question text> | <Opt A> | <Opt B> | <Opt C> | <Opt D> | <Opt E>
  *
- * Setup:
- * 1. Open the Google Sheet above -> Extensions -> Apps Script
- * 2. Paste this entire file into Code.gs and Save
- * 3. Reload the Google Sheet -> click "Faculty Survey" -> "Setup Survey Tabs"
- * 4. Click Deploy -> New deployment -> Web app
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 5. Copy the Web App URL into JS/survey.js (SURVEY_APPS_SCRIPT_URL)
+ * Tab 2 ("Responses"):
+ *   Auto-created and populated with student submissions (Anonymous + Roll No).
  * ===================================================================
  */
 
 var SPREADSHEET_ID = "1U1KprLs8r4nQ-2Yd0yRM4KSf_-ba54ZLVFpU-FdEoqg";
-var TAB_QUESTIONS = "Questions";
 var TAB_RESPONSES = "Responses";
-
-var DEFAULT_SURVEY_QUESTIONS = [
-  {
-    id: "Q1",
-    section: "Teaching Effectiveness",
-    question: "How clearly does the professor explain concepts and theoretical principles?",
-    type: "rating",
-    options: "1=Needs Improvement, 5=Excellent",
-    required: true,
-    active: true
-  },
-  {
-    id: "Q2",
-    section: "Teaching Effectiveness",
-    question: "How well does the professor connect theory with real-world engineering & lab applications?",
-    type: "rating",
-    options: "1=Needs Improvement, 5=Excellent",
-    required: true,
-    active: true
-  },
-  {
-    id: "Q3",
-    section: "Classroom & Organization",
-    question: "How well-structured, punctual, and organized are the lectures and course materials?",
-    type: "rating",
-    options: "1=Needs Improvement, 5=Excellent",
-    required: true,
-    active: true
-  },
-  {
-    id: "Q4",
-    section: "Student Support & Mentorship",
-    question: "How approachable is the professor for resolving doubts inside and outside the classroom?",
-    type: "rating",
-    options: "1=Needs Improvement, 5=Excellent",
-    required: true,
-    active: true
-  },
-  {
-    id: "Q5",
-    section: "Classroom & Organization",
-    question: "How effectively does the professor encourage student participation and critical thinking?",
-    type: "rating",
-    options: "1=Needs Improvement, 5=Excellent",
-    required: true,
-    active: true
-  },
-  {
-    id: "Q6",
-    section: "Assessment & Fairness",
-    question: "How fair, transparent, and timely are quizzes, rubrics, and assignment evaluations?",
-    type: "rating",
-    options: "1=Needs Improvement, 5=Excellent",
-    required: true,
-    active: true
-  },
-  {
-    id: "Q7",
-    section: "Course Pace",
-    question: "How was the pace of syllabus coverage throughout the semester?",
-    type: "mcq",
-    options: "Too Slow, Slightly Slow, Just Right, Slightly Fast, Too Fast",
-    required: true,
-    active: true
-  },
-  {
-    id: "Q8",
-    section: "Overall Experience",
-    question: "Overall, how would you rate your learning experience with Dr. Ranjit A. Patil?",
-    type: "rating",
-    options: "1=Poor, 5=Outstanding",
-    required: true,
-    active: true
-  },
-  {
-    id: "Q9",
-    section: "Overall Experience",
-    question: "Would you recommend taking another course or project under Dr. Ranjit A. Patil?",
-    type: "yesno",
-    options: "Yes, Definitely, Maybe, No",
-    required: true,
-    active: true
-  },
-  {
-    id: "Q10",
-    section: "Open Feedback",
-    question: "Share any suggestions, highlights, or feedback to help improve the course experience.",
-    type: "text",
-    options: "Write your honest feedback...",
-    required: false,
-    active: true
-  }
-];
 
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("📋 Faculty Survey")
-    .addItem("⚡ 1. Setup Questions & Responses Tabs", "setupSurveySheets")
+    .addItem("⚡ 1. Setup Responses Tab", "setupSurveySheets")
     .addItem("🔄 2. Sync Response Headers to Questions", "syncResponseHeadersMenu")
     .addToUi();
 }
@@ -136,16 +38,9 @@ function getSpreadsheet_() {
 
 function getQuestionsSheet_(ss) {
   var sheets = ss.getSheets();
-  // Prefer gid=0 (first sheet) so the user's linked tab always works
   for (var i = 0; i < sheets.length; i++) {
     if (sheets[i].getSheetId() === 0) {
       return sheets[i];
-    }
-  }
-  for (var j = 0; j < sheets.length; j++) {
-    var n = sheets[j].getName().trim().toLowerCase();
-    if (n === "questions" || n === "survey questions" || n === "survey") {
-      return sheets[j];
     }
   }
   return sheets[0];
@@ -167,54 +62,12 @@ function getResponsesSheet_(ss) {
 function setupSurveySheets() {
   var ss = getSpreadsheet_();
   var qSheet = getQuestionsSheet_(ss);
-  var existingRows = qSheet.getLastRow();
-
-  if (existingRows <= 1) {
-    qSheet.clear();
-    if (qSheet.getName() !== TAB_QUESTIONS) {
-      try {
-        qSheet.setName(TAB_QUESTIONS);
-      } catch (e) {}
-    }
-    qSheet.setTabColor("#1D4ED8");
-
-    var qHeaders = ["ID", "Section", "Question", "Type", "Options", "Required", "Active"];
-    var rows = [qHeaders];
-    for (var i = 0; i < DEFAULT_SURVEY_QUESTIONS.length; i++) {
-      var q = DEFAULT_SURVEY_QUESTIONS[i];
-      rows.push([
-        q.id,
-        q.section,
-        q.question,
-        q.type,
-        q.options,
-        q.required ? "TRUE" : "FALSE",
-        q.active ? "TRUE" : "FALSE"
-      ]);
-    }
-
-    qSheet.getRange(1, 1, rows.length, qHeaders.length).setValues(rows);
-    qSheet.getRange(1, 1, 1, qHeaders.length)
-      .setBackground("#1E293B")
-      .setFontColor("#FFFFFF")
-      .setFontWeight("bold")
-      .setHorizontalAlignment("center");
-    qSheet.setFrozenRows(1);
-    qSheet.setColumnWidth(1, 70);
-    qSheet.setColumnWidth(2, 190);
-    qSheet.setColumnWidth(3, 460);
-    qSheet.setColumnWidth(4, 100);
-    qSheet.setColumnWidth(5, 280);
-    qSheet.setColumnWidth(6, 90);
-    qSheet.setColumnWidth(7, 90);
-  }
-
   var rSheet = getResponsesSheet_(ss);
   syncResponseHeaders_(ss, qSheet, rSheet);
 
   return {
     status: "success",
-    message: "Survey Questions (gid=0) and Responses tabs are ready."
+    message: "Responses tab is synced to your Survey Questions sheet."
   };
 }
 
@@ -225,106 +78,179 @@ function syncResponseHeadersMenu() {
   syncResponseHeaders_(ss, qSheet, rSheet);
 }
 
-function parseBool_(val, defaultVal) {
-  if (val === true || val === false) return val;
-  var s = String(val === null || val === undefined ? "" : val).trim().toLowerCase();
-  if (!s) return defaultVal;
-  if (s === "false" || s === "no" || s === "0" || s === "off" || s === "inactive") return false;
-  if (s === "true" || s === "yes" || s === "1" || s === "on" || s === "active") return true;
-  return defaultVal;
+function parseSubjectAndCode_(rawSubject, extraCell) {
+  var raw = String(rawSubject || "").trim();
+  var extra = String(extraCell || "").trim();
+  var subject = raw;
+  var subjectCode = "";
+
+  if (raw) {
+    // Matches "DBMS (CS101)" as well as unclosed "DBMS (&*^%556765"
+    var parenMatch = raw.match(/^(.+?)\s*\(\s*([^)]+?)\s*\)?\s*$/);
+    if (parenMatch) {
+      subject = parenMatch[1].trim();
+      subjectCode = parenMatch[2].trim();
+    } else if (extra && extra !== raw) {
+      subject = raw;
+      subjectCode = extra;
+    } else {
+      var dashMatch = raw.match(/^(.+?)\s+[-–:]\s+([A-Za-z0-9*&^%$#@!_-]+)\s*$/);
+      if (dashMatch) {
+        subject = dashMatch[1].trim();
+        subjectCode = dashMatch[2].trim();
+      }
+    }
+  }
+
+  return {
+    subject: subject || "Course Survey",
+    subjectCode: subjectCode,
+    subjectRaw: raw || "Course Survey"
+  };
 }
 
-function normalizeQuestionType_(rawType, optionsText) {
-  var t = String(rawType || "").trim().toLowerCase();
-  if (t === "text" || t === "textarea" || t === "comment" || t === "comments" || t === "open" || t === "paragraph") {
-    return "text";
+function extractOptionScore_(label, fallbackIndex) {
+  var text = String(label || "").trim();
+  var leadMatch = text.match(/^([1-5])(?:\s|$|[-–.:])/);
+  if (leadMatch) {
+    return Number(leadMatch[1]);
   }
-  if (t === "yesno" || t === "yes/no" || t === "boolean") {
-    return "yesno";
+  if (fallbackIndex >= 1 && fallbackIndex <= 5) {
+    return fallbackIndex;
   }
-  if (t === "mcq" || t === "choice" || t === "select" || t === "radio" || t === "options") {
-    return "mcq";
-  }
-  if (t === "rating" || t === "star" || t === "stars" || t === "scale" || t === "1-5") {
-    return "rating";
-  }
-  if (optionsText && optionsText.indexOf(",") !== -1 && optionsText.indexOf("=") === -1) {
-    return "mcq";
-  }
-  return "rating";
+  return null;
 }
 
-function readQuestions_(ss, includeInactive) {
+function readSurveyConfig_(ss) {
   var qSheet = getQuestionsSheet_(ss);
   var values = qSheet.getDataRange().getDisplayValues();
   if (!values || values.length === 0) {
-    return DEFAULT_SURVEY_QUESTIONS.slice();
+    return {
+      subject: "",
+      subjectCode: "",
+      subjectRaw: "",
+      questions: []
+    };
   }
 
-  var firstRow = values[0].map(function (c) {
-    return String(c || "").trim().toLowerCase();
-  });
+  var r0c0 = String(values[0][0] || "").trim().toLowerCase();
+  var r1c0 = values.length > 1 ? String(values[1][0] || "").trim().toLowerCase() : "";
+  var r1c1 = values.length > 1 ? String(values[1][1] || "").trim().toLowerCase() : "";
 
-  var idxId = -1;
-  var idxSection = -1;
-  var idxQuestion = -1;
-  var idxType = -1;
-  var idxOptions = -1;
-  var idxRequired = -1;
-  var idxActive = -1;
+  // Format 1: Professor's Excel Matrix Layout
+  // Row 1: Subject | DBMS (&*^%556765
+  // Row 2: Question | Option
+  // Row 3:          | A | B | C | D | E
+  // Row 4+: Question text | Option A | Option B | ...
+  if (r0c0 === "subject" || r1c0 === "question" || r1c1 === "option" || r1c1 === "options") {
+    var subjRaw = "";
+    var extraCode = "";
+    for (var sc = 1; sc < values[0].length; sc++) {
+      var cellVal = String(values[0][sc] || "").trim();
+      if (cellVal) {
+        if (!subjRaw) subjRaw = cellVal;
+        else if (!extraCode) extraCode = cellVal;
+      }
+    }
+    var subjMeta = parseSubjectAndCode_(subjRaw, extraCode);
 
-  for (var c = 0; c < firstRow.length; c++) {
-    var h = firstRow[c];
-    if (h === "id" || h === "q.id" || h === "qid" || h === "sr" || h === "sr no") idxId = c;
-    else if (h === "section" || h === "category" || h === "topic") idxSection = c;
-    else if (h === "question" || h === "questions" || h === "prompt" || h === "title" || h === "criteria") idxQuestion = c;
-    else if (h === "type" || h === "question type" || h === "input type") idxType = c;
-    else if (h === "options" || h === "choices" || h === "scale" || h === "placeholder") idxOptions = c;
-    else if (h === "required" || h === "mandatory") idxRequired = c;
-    else if (h === "active" || h === "enabled" || h === "show" || h === "status") idxActive = c;
+    // Find "Question" header row
+    var qHeaderIdx = -1;
+    for (var r = 0; r < Math.min(values.length, 6); r++) {
+      if (String(values[r][0] || "").trim().toLowerCase().indexOf("question") === 0) {
+        qHeaderIdx = r;
+        break;
+      }
+    }
+    if (qHeaderIdx === -1) qHeaderIdx = 1;
+
+    // Check if next row has option letters (A, B, C, D, E)
+    var optionLetters = [];
+    var dataStartRow = qHeaderIdx + 1;
+    if (dataStartRow < values.length) {
+      var maybeLetterRow = values[dataStartRow];
+      var col0Empty = String(maybeLetterRow[0] || "").trim() === "";
+      var hasLetters = false;
+      for (var lc = 1; lc < maybeLetterRow.length; lc++) {
+        var lVal = String(maybeLetterRow[lc] || "").trim();
+        if (lVal) {
+          hasLetters = true;
+          optionLetters.push(lVal);
+        } else {
+          optionLetters.push(String.fromCharCode(64 + lc));
+        }
+      }
+      if (col0Empty && hasLetters) {
+        dataStartRow++;
+      } else {
+        optionLetters = [];
+      }
+    }
+
+    var questions = [];
+    for (var qr = dataStartRow; qr < values.length; qr++) {
+      var row = values[qr];
+      var qText = String(row[0] || "").trim();
+      if (!qText) continue;
+
+      var opts = [];
+      for (var oc = 1; oc < row.length; oc++) {
+        var optText = String(row[oc] || "").trim();
+        if (!optText) continue;
+        var letter = optionLetters[oc - 1] || String.fromCharCode(64 + oc);
+        opts.push({
+          letter: letter,
+          label: optText,
+          score: extractOptionScore_(optText, oc)
+        });
+      }
+
+      questions.push({
+        id: "Q" + (questions.length + 1),
+        question: qText,
+        type: opts.length > 0 ? "option_scale" : "text",
+        optionsList: opts,
+        required: true,
+        active: true
+      });
+    }
+
+    return {
+      subject: subjMeta.subject,
+      subjectCode: subjMeta.subjectCode,
+      subjectRaw: subjMeta.subjectRaw,
+      questions: questions
+    };
   }
 
-  var hasHeaderRow = idxQuestion !== -1 || idxId !== -1 || idxType !== -1;
-  if (idxQuestion === -1) {
-    // Fallback if user simply wrote questions in column A or column B
-    idxQuestion = (firstRow.length >= 3 && idxId === 0) ? 2 : 0;
-  }
-
-  var startRow = hasHeaderRow ? 1 : 0;
-  var list = [];
-
-  for (var r = startRow; r < values.length; r++) {
-    var row = values[r];
-    var qText = String(row[idxQuestion] || "").trim();
-    if (!qText) continue;
-
-    var qId = idxId !== -1 ? String(row[idxId] || "").trim() : "";
-    if (!qId) qId = "Q" + (list.length + 1);
-
-    var section = idxSection !== -1 ? String(row[idxSection] || "").trim() : "General Feedback";
-    if (!section) section = "General Feedback";
-
-    var optionsText = idxOptions !== -1 ? String(row[idxOptions] || "").trim() : "";
-    var rawType = idxType !== -1 ? String(row[idxType] || "").trim() : "";
-    var qType = normalizeQuestionType_(rawType, optionsText);
-
-    var required = idxRequired !== -1 ? parseBool_(row[idxRequired], true) : (qType !== "text");
-    var active = idxActive !== -1 ? parseBool_(row[idxActive], true) : true;
-
-    if (!includeInactive && !active) continue;
-
-    list.push({
-      id: qId,
-      section: section,
-      question: qText,
-      type: qType,
-      options: optionsText,
-      required: required,
-      active: active
+  // Format 2: Flat list fallback (Column A = Questions)
+  var flatQuestions = [];
+  var startIdx = (r0c0 === "id" || r0c0 === "question" || r0c0 === "questions") ? 1 : 0;
+  for (var fr = startIdx; fr < values.length; fr++) {
+    var fq = String(values[fr][0] || "").trim();
+    if (!fq) continue;
+    flatQuestions.push({
+      id: "Q" + (flatQuestions.length + 1),
+      question: fq,
+      type: "rating",
+      optionsList: [
+        { letter: "A", label: "1", score: 1 },
+        { letter: "B", label: "2", score: 2 },
+        { letter: "C", label: "3", score: 3 },
+        { letter: "D", label: "4", score: 4 },
+        { letter: "E", label: "5", score: 5 }
+      ],
+      required: true,
+      active: true
     });
   }
 
-  return list.length > 0 ? list : DEFAULT_SURVEY_QUESTIONS.slice();
+  return {
+    subject: "Course Survey",
+    subjectCode: "",
+    subjectRaw: "Course Survey",
+    questions: flatQuestions
+  };
 }
 
 function buildQuestionHeader_(q) {
@@ -332,14 +258,13 @@ function buildQuestionHeader_(q) {
 }
 
 function syncResponseHeaders_(ss, qSheet, rSheet) {
-  var questions = readQuestions_(ss, true);
+  var config = readSurveyConfig_(ss);
+  var questions = config.questions;
   var baseHeaders = [
     "Timestamp",
-    "Course",
-    "Semester",
-    "Student Name",
     "Roll No",
-    "SAP ID",
+    "Subject",
+    "Subject Code",
     "Anonymous",
     "Overall Average"
   ];
@@ -352,10 +277,9 @@ function syncResponseHeaders_(ss, qSheet, rSheet) {
     for (var i = 0; i < questions.length; i++) {
       initialHeaders.push(buildQuestionHeader_(questions[i]));
     }
-    initialHeaders.push("Additional Comments");
     rSheet.getRange(1, 1, 1, initialHeaders.length).setValues([initialHeaders]);
     rSheet.getRange(1, 1, 1, initialHeaders.length)
-      .setBackground("#7C2D12")
+      .setBackground("#1E293B")
       .setFontColor("#FFFFFF")
       .setFontWeight("bold")
       .setHorizontalAlignment("center");
@@ -376,22 +300,16 @@ function syncResponseHeaders_(ss, qSheet, rSheet) {
 
   for (var qIdx = 0; qIdx < questions.length; qIdx++) {
     var q = questions[qIdx];
-    var matched = findQuestionColIndex_(updatedHeaders, q);
-    if (matched === -1) {
+    if (findQuestionColIndex_(updatedHeaders, q) === -1) {
       updatedHeaders.push(buildQuestionHeader_(q));
       added = true;
     }
   }
 
-  if (updatedHeaders.indexOf("Additional Comments") === -1) {
-    updatedHeaders.push("Additional Comments");
-    added = true;
-  }
-
   if (added) {
     rSheet.getRange(1, 1, 1, updatedHeaders.length).setValues([updatedHeaders]);
     rSheet.getRange(1, 1, 1, updatedHeaders.length)
-      .setBackground("#7C2D12")
+      .setBackground("#1E293B")
       .setFontColor("#FFFFFF")
       .setFontWeight("bold")
       .setHorizontalAlignment("center");
@@ -422,13 +340,14 @@ function doGet(e) {
     var ss = getSpreadsheet_();
 
     if (action === "getQuestions") {
-      var includeInactive = parseBool_(params.includeInactive, false);
-      var questions = readQuestions_(ss, includeInactive);
+      var config = readSurveyConfig_(ss);
       return createJsonResponse_({
         status: "success",
         spreadsheetTitle: ss.getName(),
-        questionsTab: getQuestionsSheet_(ss).getName(),
-        questions: questions
+        subject: config.subject,
+        subjectCode: config.subjectCode,
+        subjectRaw: config.subjectRaw,
+        questions: config.questions
       });
     }
 
@@ -460,10 +379,6 @@ function doPost(e) {
     var payload = bodyText ? JSON.parse(bodyText) : ((e && e.parameter) ? e.parameter : {});
     var action = String(payload.action || "submitSurvey").trim();
 
-    if (action === "saveQuestions") {
-      return createJsonResponse_(saveQuestionsToSheet_(ss, payload.questions || []));
-    }
-
     if (action === "getReviews") {
       return createJsonResponse_(buildReviewsPayload_(ss));
     }
@@ -480,24 +395,26 @@ function doPost(e) {
 function saveSurveySubmission_(ss, payload) {
   var qSheet = getQuestionsSheet_(ss);
   var rSheet = getResponsesSheet_(ss);
-  var questions = readQuestions_(ss, true);
+  var config = readSurveyConfig_(ss);
+  var questions = config.questions;
   var headers = syncResponseHeaders_(ss, qSheet, rSheet);
 
   var answers = payload.answers || {};
+  var scores = payload.scores || {};
   var timestamp = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd/MM/yyyy HH:mm:ss");
-  var isAnon = parseBool_(payload.isAnonymous, false);
+  var rollNo = String(payload.rollNo || "").trim();
 
-  // Compute average across numeric rating answers
   var ratingSum = 0;
   var ratingCount = 0;
   for (var i = 0; i < questions.length; i++) {
     var q = questions[i];
-    if (q.type === "rating") {
-      var val = Number(answers[q.id]);
-      if (!isNaN(val) && val >= 1 && val <= 5) {
-        ratingSum += val;
-        ratingCount++;
-      }
+    var scoreVal = Number(scores[q.id]);
+    if (isNaN(scoreVal) || scoreVal < 1 || scoreVal > 5) {
+      scoreVal = extractOptionScore_(answers[q.id], -1);
+    }
+    if (scoreVal !== null && !isNaN(scoreVal) && scoreVal >= 1 && scoreVal <= 5) {
+      ratingSum += scoreVal;
+      ratingCount++;
     }
   }
   var overallAvg = ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(2)) : "";
@@ -508,14 +425,11 @@ function saveSurveySubmission_(ss, payload) {
   }
 
   setCellByHeader_(headers, row, "Timestamp", timestamp);
-  setCellByHeader_(headers, row, "Course", String(payload.course || "General"));
-  setCellByHeader_(headers, row, "Semester", String(payload.semester || "-"));
-  setCellByHeader_(headers, row, "Student Name", isAnon ? "Anonymous" : (String(payload.studentName || "").trim() || "Anonymous"));
-  setCellByHeader_(headers, row, "Roll No", isAnon ? "-" : (String(payload.rollNo || "").trim() || "-"));
-  setCellByHeader_(headers, row, "SAP ID", isAnon ? "-" : (String(payload.sapId || "").trim() || "-"));
-  setCellByHeader_(headers, row, "Anonymous", isAnon ? "Yes" : "No");
+  setCellByHeader_(headers, row, "Roll No", rollNo || "-");
+  setCellByHeader_(headers, row, "Subject", String(payload.subject || config.subject || ""));
+  setCellByHeader_(headers, row, "Subject Code", String(payload.subjectCode || config.subjectCode || ""));
+  setCellByHeader_(headers, row, "Anonymous", "Yes");
   setCellByHeader_(headers, row, "Overall Average", overallAvg);
-  setCellByHeader_(headers, row, "Additional Comments", String(payload.additionalComments || "").trim());
 
   for (var qIdx = 0; qIdx < questions.length; qIdx++) {
     var questionObj = questions[qIdx];
@@ -536,54 +450,18 @@ function saveSurveySubmission_(ss, payload) {
   };
 }
 
-function saveQuestionsToSheet_(ss, questions) {
-  if (!questions || !questions.length) {
-    return { status: "error", message: "No questions provided." };
-  }
-  var qSheet = getQuestionsSheet_(ss);
-  var headers = ["ID", "Section", "Question", "Type", "Options", "Required", "Active"];
-  var rows = [headers];
-
-  for (var i = 0; i < questions.length; i++) {
-    var q = questions[i];
-    rows.push([
-      String(q.id || ("Q" + (i + 1))).trim(),
-      String(q.section || "General Feedback").trim(),
-      String(q.question || "").trim(),
-      normalizeQuestionType_(q.type, q.options),
-      String(q.options || "").trim(),
-      q.required === false ? "FALSE" : "TRUE",
-      q.active === false ? "FALSE" : "TRUE"
-    ]);
-  }
-
-  qSheet.clearContents();
-  qSheet.getRange(1, 1, rows.length, headers.length).setValues(rows);
-  qSheet.getRange(1, 1, 1, headers.length)
-    .setBackground("#1E293B")
-    .setFontColor("#FFFFFF")
-    .setFontWeight("bold")
-    .setHorizontalAlignment("center");
-  qSheet.setFrozenRows(1);
-
-  var rSheet = getResponsesSheet_(ss);
-  syncResponseHeaders_(ss, qSheet, rSheet);
-
-  return {
-    status: "success",
-    message: "Updated " + questions.length + " question(s) in sheet.",
-    questions: readQuestions_(ss, true)
-  };
-}
-
 function buildReviewsPayload_(ss) {
-  var questions = readQuestions_(ss, true);
+  var config = readSurveyConfig_(ss);
+  var questions = config.questions;
   var rSheet = getResponsesSheet_(ss);
   var data = rSheet.getDataRange().getDisplayValues();
 
   if (!data || data.length <= 1) {
     return {
       status: "success",
+      subject: config.subject,
+      subjectCode: config.subjectCode,
+      subjectRaw: config.subjectRaw,
       questions: questions,
       reviews: []
     };
@@ -597,30 +475,37 @@ function buildReviewsPayload_(ss) {
     if (row.join("").trim() === "") continue;
 
     var answersMap = {};
+    var scoresMap = {};
     for (var qIdx = 0; qIdx < questions.length; qIdx++) {
       var q = questions[qIdx];
       var colIdx = findQuestionColIndex_(headers, q);
       if (colIdx !== -1) {
-        answersMap[q.id] = row[colIdx] || "";
+        var ansStr = row[colIdx] || "";
+        answersMap[q.id] = ansStr;
+        var parsedScore = extractOptionScore_(ansStr, -1);
+        if (parsedScore !== null) {
+          scoresMap[q.id] = parsedScore;
+        }
       }
     }
 
     reviews.push({
       timestamp: getCellByHeader_(headers, row, "Timestamp"),
-      course: getCellByHeader_(headers, row, "Course") || "General",
-      semester: getCellByHeader_(headers, row, "Semester") || "-",
-      studentName: getCellByHeader_(headers, row, "Student Name") || "Anonymous",
       rollNo: getCellByHeader_(headers, row, "Roll No") || "-",
-      sapId: getCellByHeader_(headers, row, "SAP ID") || "-",
-      isAnonymous: parseBool_(getCellByHeader_(headers, row, "Anonymous"), true),
+      subject: getCellByHeader_(headers, row, "Subject") || config.subject,
+      subjectCode: getCellByHeader_(headers, row, "Subject Code") || config.subjectCode,
+      isAnonymous: true,
       overallAverage: Number(getCellByHeader_(headers, row, "Overall Average")) || 0,
-      additionalComments: getCellByHeader_(headers, row, "Additional Comments") || "",
-      answers: answersMap
+      answers: answersMap,
+      scores: scoresMap
     });
   }
 
   return {
     status: "success",
+    subject: config.subject,
+    subjectCode: config.subjectCode,
+    subjectRaw: config.subjectRaw,
     questions: questions,
     reviews: reviews.reverse()
   };

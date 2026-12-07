@@ -1,5 +1,5 @@
 /* =========================================================
-   DR. RANJIT A. PATIL — STUDENT SURVEY & HIDDEN REVIEW ENGINE
+   DR. RANJIT A. PATIL — ANONYMOUS STUDENT SURVEY ENGINE
    Google Sheet: 1U1KprLs8r4nQ-2Yd0yRM4KSf_-ba54ZLVFpU-FdEoqg
 ========================================================= */
 
@@ -9,128 +9,28 @@
   const SURVEY_SPREADSHEET_ID = "1U1KprLs8r4nQ-2Yd0yRM4KSf_-ba54ZLVFpU-FdEoqg";
   const SURVEY_SHEET_CSV_URL = `https://docs.google.com/spreadsheets/d/${SURVEY_SPREADSHEET_ID}/export?format=csv&gid=0`;
 
-  // Paste your deployed Google Apps Script Web App URL here once deployed:
   const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzuWnGvs4MObIiFsUDqTTer3CCLUKh4PLFon9iWycjtuMGsmsEjHGL3KcnoshI0KIHjAw/exec";
 
   const STORAGE_KEYS = {
     SCRIPT_URL: "dr_patil_survey_script_url_v1",
-    LOCAL_REVIEWS: "dr_patil_survey_local_responses_v1",
-    QUESTIONS_CACHE: "dr_patil_survey_questions_cache_v1"
+    LOCAL_REVIEWS: "dr_patil_survey_local_responses_v2",
+    CONFIG_CACHE: "dr_patil_survey_config_cache_v2"
   };
-
-  const RATING_LABELS = {
-    1: "Needs Improvement",
-    2: "Fair",
-    3: "Good",
-    4: "Very Good",
-    5: "Excellent"
-  };
-
-  const DEFAULT_QUESTIONS = [
-    {
-      id: "Q1",
-      section: "Teaching Effectiveness",
-      question: "How clearly does the professor explain concepts and theoretical principles?",
-      type: "rating",
-      options: "1=Needs Improvement, 5=Excellent",
-      required: true,
-      active: true
-    },
-    {
-      id: "Q2",
-      section: "Teaching Effectiveness",
-      question: "How well does the professor connect theory with real-world engineering & lab applications?",
-      type: "rating",
-      options: "1=Needs Improvement, 5=Excellent",
-      required: true,
-      active: true
-    },
-    {
-      id: "Q3",
-      section: "Classroom & Organization",
-      question: "How well-structured, punctual, and organized are the lectures and course materials?",
-      type: "rating",
-      options: "1=Needs Improvement, 5=Excellent",
-      required: true,
-      active: true
-    },
-    {
-      id: "Q4",
-      section: "Student Support & Mentorship",
-      question: "How approachable is the professor for resolving doubts inside and outside the classroom?",
-      type: "rating",
-      options: "1=Needs Improvement, 5=Excellent",
-      required: true,
-      active: true
-    },
-    {
-      id: "Q5",
-      section: "Classroom & Organization",
-      question: "How effectively does the professor encourage student participation and critical thinking?",
-      type: "rating",
-      options: "1=Needs Improvement, 5=Excellent",
-      required: true,
-      active: true
-    },
-    {
-      id: "Q6",
-      section: "Assessment & Fairness",
-      question: "How fair, transparent, and timely are quizzes, rubrics, and assignment evaluations?",
-      type: "rating",
-      options: "1=Needs Improvement, 5=Excellent",
-      required: true,
-      active: true
-    },
-    {
-      id: "Q7",
-      section: "Course Pace",
-      question: "How was the pace of syllabus coverage throughout the semester?",
-      type: "mcq",
-      options: "Too Slow, Slightly Slow, Just Right, Slightly Fast, Too Fast",
-      required: true,
-      active: true
-    },
-    {
-      id: "Q8",
-      section: "Overall Experience",
-      question: "Overall, how would you rate your learning experience with Dr. Ranjit A. Patil?",
-      type: "rating",
-      options: "1=Poor, 5=Outstanding",
-      required: true,
-      active: true
-    },
-    {
-      id: "Q9",
-      section: "Overall Experience",
-      question: "Would you recommend taking another course or project under Dr. Ranjit A. Patil?",
-      type: "yesno",
-      options: "Yes, Definitely, Maybe, No",
-      required: true,
-      active: true
-    },
-    {
-      id: "Q10",
-      section: "Open Feedback",
-      question: "Share any suggestions, highlights, or feedback to help improve the course experience.",
-      type: "text",
-      options: "Write your honest feedback...",
-      required: false,
-      active: true
-    }
-  ];
 
   const SECRET_CLICK_TARGET = 5;
   const SECRET_CLICK_WINDOW_MS = 4000;
 
   const state = {
-    allQuestions: [],
-    activeQuestions: [],
+    subject: "",
+    subjectCode: "",
+    subjectRaw: "",
+    questions: [],
     answers: {},
+    scores: {},
     isSubmitting: false,
     reviews: [],
-    editorQuestions: [],
     secretClick: {
-      questionId: null,
+      targetId: null,
       count: 0,
       timerId: null
     }
@@ -142,34 +42,28 @@
     cacheDom();
     bindEvents();
     checkUrlScriptOverride();
-    loadSurveyQuestions();
+    loadSurveyFromSheet();
   });
 
   function cacheDom() {
     els = {
       questionSourceBadge: document.getElementById("questionSourceBadge"),
-      progressLabel: document.getElementById("progressLabel"),
-      progressPercent: document.getElementById("progressPercent"),
-      progressBarFill: document.getElementById("progressBarFill"),
+      heroSubjectHeading: document.getElementById("heroSubjectHeading"),
+      surveySubjectDisplay: document.getElementById("surveySubjectDisplay"),
+      surveySubjectCodeDisplay: document.getElementById("surveySubjectCodeDisplay"),
       surveyAlert: document.getElementById("surveyAlert"),
       surveyAlertIcon: document.getElementById("surveyAlertIcon"),
       surveyAlertText: document.getElementById("surveyAlertText"),
       form: document.getElementById("studentSurveyForm"),
-      anonymousToggle: document.getElementById("anonymousToggle"),
-      identityFieldsRow: document.getElementById("identityFieldsRow"),
-      surveyCourse: document.getElementById("surveyCourse"),
-      surveySemester: document.getElementById("surveySemester"),
-      studentName: document.getElementById("studentName"),
       studentRoll: document.getElementById("studentRoll"),
-      studentSap: document.getElementById("studentSap"),
       questionsContainer: document.getElementById("questionsContainer"),
-      additionalComments: document.getElementById("additionalComments"),
+      submitSectionCard: document.getElementById("submitSectionCard"),
       btnResetSurvey: document.getElementById("btnResetSurvey"),
       btnSubmitSurvey: document.getElementById("btnSubmitSurvey"),
       receiptCard: document.getElementById("surveyReceiptCard"),
-      rcptCourse: document.getElementById("rcptCourse"),
-      rcptSemester: document.getElementById("rcptSemester"),
-      rcptParticipant: document.getElementById("rcptParticipant"),
+      rcptRollNo: document.getElementById("rcptRollNo"),
+      rcptSubject: document.getElementById("rcptSubject"),
+      rcptSubjectCode: document.getElementById("rcptSubjectCode"),
       rcptTimestamp: document.getElementById("rcptTimestamp"),
       rcptSyncStatus: document.getElementById("rcptSyncStatus"),
       btnNewResponse: document.getElementById("btnNewResponse"),
@@ -180,20 +74,17 @@
       btnProfExportCsv: document.getElementById("btnProfExportCsv"),
       profTabs: document.querySelectorAll(".prof-tab"),
       profCourseFilter: document.getElementById("profCourseFilter"),
-      profSemFilter: document.getElementById("profSemFilter"),
       profSyncStatus: document.getElementById("profSyncStatus"),
       kpiOverallAvg: document.getElementById("kpiOverallAvg"),
       kpiOverallStars: document.getElementById("kpiOverallStars"),
       kpiTotalResponses: document.getElementById("kpiTotalResponses"),
-      kpiAnonBreakdown: document.getElementById("kpiAnonBreakdown"),
+      kpiRollCount: document.getElementById("kpiRollCount"),
       kpiPositivePct: document.getElementById("kpiPositivePct"),
       kpiTopQuestion: document.getElementById("kpiTopQuestion"),
       kpiTopScore: document.getElementById("kpiTopScore"),
       profQuestionBreakdown: document.getElementById("profQuestionBreakdown"),
       profReviewsFeed: document.getElementById("profReviewsFeed"),
-      profQuestionEditorList: document.getElementById("profQuestionEditorList"),
-      btnAddQuestionRow: document.getElementById("btnAddQuestionRow"),
-      btnSaveQuestionsToSheet: document.getElementById("btnSaveQuestionsToSheet"),
+      profQuestionPreviewList: document.getElementById("profQuestionPreviewList"),
       profScriptUrlInput: document.getElementById("profScriptUrlInput"),
       btnSaveScriptUrl: document.getElementById("btnSaveScriptUrl"),
       profConnectionMsg: document.getElementById("profConnectionMsg")
@@ -201,15 +92,6 @@
   }
 
   function bindEvents() {
-    if (els.anonymousToggle) {
-      els.anonymousToggle.addEventListener("change", () => {
-        const isAnon = els.anonymousToggle.checked;
-        if (els.identityFieldsRow) {
-          els.identityFieldsRow.style.display = isAnon ? "none" : "grid";
-        }
-      });
-    }
-
     if (els.form) {
       els.form.addEventListener("submit", handleSurveySubmit);
     }
@@ -227,7 +109,6 @@
       });
     }
 
-    // Secret Professor Modal events
     if (els.btnProfClose) {
       els.btnProfClose.addEventListener("click", closeProfessorModal);
     }
@@ -250,7 +131,7 @@
 
     if (els.btnProfRefresh) {
       els.btnProfRefresh.addEventListener("click", async () => {
-        await loadSurveyQuestions();
+        await loadSurveyFromSheet();
         await loadProfessorReviews();
       });
     }
@@ -258,18 +139,8 @@
     if (els.profCourseFilter) {
       els.profCourseFilter.addEventListener("change", renderProfessorAnalytics);
     }
-    if (els.profSemFilter) {
-      els.profSemFilter.addEventListener("change", renderProfessorAnalytics);
-    }
     if (els.btnProfExportCsv) {
       els.btnProfExportCsv.addEventListener("click", exportReviewsCsv);
-    }
-
-    if (els.btnAddQuestionRow) {
-      els.btnAddQuestionRow.addEventListener("click", addEditorQuestionRow);
-    }
-    if (els.btnSaveQuestionsToSheet) {
-      els.btnSaveQuestionsToSheet.addEventListener("click", saveEditedQuestionsToSheet);
     }
     if (els.btnSaveScriptUrl) {
       els.btnSaveScriptUrl.addEventListener("click", saveAndTestScriptUrl);
@@ -295,75 +166,158 @@
   }
 
   /* =========================================================
-     1. LOAD EDITABLE QUESTIONS FROM GOOGLE SHEET (gid=0)
+     1. LOAD SUBJECT, SUBJECT CODE & QUESTIONS FROM GOOGLE SHEET
   ========================================================= */
-  async function loadSurveyQuestions() {
-    let loaded = null;
-    let sourceText = "Default Template";
+  async function loadSurveyFromSheet() {
+    let config = null;
+    let loadError = "";
 
     const scriptUrl = getScriptUrl();
     if (scriptUrl) {
       try {
-        const res = await fetch(`${scriptUrl}?action=getQuestions&includeInactive=true&t=${Date.now()}`);
+        const res = await fetch(`${scriptUrl}?action=getQuestions&t=${Date.now()}`);
         if (res.ok) {
           const json = await res.json();
-          if (json && json.status === "success" && Array.isArray(json.questions) && json.questions.length > 0) {
-            loaded = json.questions;
-            sourceText = "Live Google Sheet";
+          if (json && json.status === "success" && Array.isArray(json.questions)) {
+            config = {
+              subject: json.subject || "",
+              subjectCode: json.subjectCode || "",
+              subjectRaw: json.subjectRaw || json.subject || "",
+              questions: json.questions
+            };
+          } else if (json && json.message) {
+            loadError = `Apps Script returned "${json.message}". Deploy google-apps-script-survey.js on your sheet.`;
           }
         }
       } catch (err) {
-        console.warn("Apps Script question fetch failed, trying CSV fallback:", err);
+        console.warn("Apps Script fetch failed, trying CSV export:", err);
       }
     }
 
-    if (!loaded) {
+    if (!config) {
       try {
         const csvRes = await fetch(`${SURVEY_SHEET_CSV_URL}&t=${Date.now()}`);
         if (csvRes.ok) {
           const csvText = await csvRes.text();
-          // Guard against HTML login page when sheet is private
           if (csvText && !csvText.trim().startsWith("<")) {
-            const parsed = parseQuestionsFromCsv(csvText);
-            if (parsed.length > 0) {
-              loaded = parsed;
-              sourceText = "Live Google Sheet";
+            const parsed = parseSheetMatrixFromCsv(csvText);
+            if (parsed.questions.length > 0) {
+              config = parsed;
             }
           }
         }
       } catch (err) {
-        console.warn("CSV fallback failed, using cached/default questions:", err);
+        console.warn("CSV export fetch failed:", err);
       }
     }
 
-    if (!loaded) {
+    if (!config) {
       try {
-        const cached = JSON.parse(localStorage.getItem(STORAGE_KEYS.QUESTIONS_CACHE) || "null");
-        if (Array.isArray(cached) && cached.length > 0) {
-          loaded = cached;
-          sourceText = "Synced Questions";
+        const cached = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG_CACHE) || "null");
+        if (cached && Array.isArray(cached.questions) && cached.questions.length > 0) {
+          config = cached;
         }
       } catch (e) {}
     }
 
-    if (!loaded) {
-      loaded = DEFAULT_QUESTIONS.map((q) => ({ ...q }));
-      sourceText = `${loaded.length} Survey Questions`;
-    } else {
+    if (config && config.questions.length > 0) {
       try {
-        localStorage.setItem(STORAGE_KEYS.QUESTIONS_CACHE, JSON.stringify(loaded));
+        localStorage.setItem(STORAGE_KEYS.CONFIG_CACHE, JSON.stringify(config));
       } catch (e) {}
+
+      state.subject = config.subject || "Course Survey";
+      state.subjectCode = config.subjectCode || "—";
+      state.subjectRaw = config.subjectRaw || state.subject;
+      state.questions = config.questions;
+
+      updateSubjectDisplay();
+      if (els.questionSourceBadge) {
+        els.questionSourceBadge.textContent = `${state.questions.length} Question${state.questions.length === 1 ? "" : "s"} • Live Sheet`;
+      }
+      renderSurveyQuestions();
+      if (els.submitSectionCard) els.submitSectionCard.style.display = "block";
+    } else {
+      state.subject = "Sheet Not Connected";
+      state.subjectCode = "—";
+      state.questions = [];
+      updateSubjectDisplay();
+      if (els.questionSourceBadge) {
+        els.questionSourceBadge.textContent = "Awaiting Sheet Sync";
+      }
+      if (els.submitSectionCard) els.submitSectionCard.style.display = "none";
+      renderSheetUnavailableState(loadError);
+    }
+  }
+
+  function updateSubjectDisplay() {
+    if (els.heroSubjectHeading) {
+      els.heroSubjectHeading.textContent = state.subject && state.subject !== "Sheet Not Connected"
+        ? `${state.subject} — Student Survey`
+        : "Course & Faculty Survey";
+    }
+    if (els.surveySubjectDisplay) {
+      els.surveySubjectDisplay.textContent = state.subject || "—";
+    }
+    if (els.surveySubjectCodeDisplay) {
+      els.surveySubjectCodeDisplay.textContent = state.subjectCode || "—";
+    }
+  }
+
+  function renderSheetUnavailableState(message) {
+    if (!els.questionsContainer) return;
+    els.questionsContainer.innerHTML = "";
+
+    const card = document.createElement("section");
+    card.className = "survey-card glass";
+    const inner = document.createElement("div");
+    inner.className = "survey-card-inner survey-question-trigger";
+    inner.innerHTML = `
+      <h3 class="q-prompt" style="margin-bottom: 8px;">Unable to load questions from Google Sheet yet</h3>
+      <p class="section-caption">
+        ${escapeHtml(message || "Ensure google-apps-script-survey.js is deployed on your spreadsheet and accessible to Anyone.")}
+      </p>
+    `;
+    inner.addEventListener("click", () => handleSecretQuestionClick("EMPTY_STATE"));
+    card.appendChild(inner);
+    els.questionsContainer.appendChild(card);
+  }
+
+  function parseSubjectAndCode(rawSubject, extraCell) {
+    const raw = String(rawSubject || "").trim();
+    const extra = String(extraCell || "").trim();
+    let subject = raw;
+    let subjectCode = "";
+
+    if (raw) {
+      const parenMatch = raw.match(/^(.+?)\s*\(\s*([^)]+?)\s*\)?\s*$/);
+      if (parenMatch) {
+        subject = parenMatch[1].trim();
+        subjectCode = parenMatch[2].trim();
+      } else if (extra && extra !== raw) {
+        subject = raw;
+        subjectCode = extra;
+      } else {
+        const dashMatch = raw.match(/^(.+?)\s+[-–:]\s+([A-Za-z0-9*&^%$#@!_-]+)\s*$/);
+        if (dashMatch) {
+          subject = dashMatch[1].trim();
+          subjectCode = dashMatch[2].trim();
+        }
+      }
     }
 
-    state.allQuestions = loaded;
-    state.activeQuestions = loaded.filter((q) => q.active !== false);
+    return {
+      subject: subject || "Course Survey",
+      subjectCode,
+      subjectRaw: raw || "Course Survey"
+    };
+  }
 
-    if (els.questionSourceBadge) {
-      els.questionSourceBadge.textContent = `${sourceText} • ${state.activeQuestions.length} Questions`;
-    }
-
-    renderSurveyQuestions();
-    updateProgress();
+  function extractOptionScore(label, fallbackIndex) {
+    const text = String(label || "").trim();
+    const leadMatch = text.match(/^([1-5])(?:\s|$|[-–.:])/);
+    if (leadMatch) return Number(leadMatch[1]);
+    if (fallbackIndex >= 1 && fallbackIndex <= 5) return fallbackIndex;
+    return null;
   }
 
   function parseCsvRows(csvText) {
@@ -389,9 +343,7 @@
       } else if ((ch === "\r" || ch === "\n") && !inQuotes) {
         if (ch === "\r" && next === "\n") i++;
         currentRow.push(currentCell.trim());
-        if (currentRow.some((cell) => cell !== "")) {
-          rows.push(currentRow);
-        }
+        if (currentRow.some((cell) => cell !== "")) rows.push(currentRow);
         currentRow = [];
         currentCell = "";
       } else {
@@ -401,102 +353,113 @@
 
     if (currentCell !== "" || currentRow.length > 0) {
       currentRow.push(currentCell.trim());
-      if (currentRow.some((cell) => cell !== "")) {
-        rows.push(currentRow);
-      }
+      if (currentRow.some((cell) => cell !== "")) rows.push(currentRow);
     }
 
     return rows;
   }
 
-  function parseBool(val, defaultVal) {
-    if (typeof val === "boolean") return val;
-    const s = String(val ?? "").trim().toLowerCase();
-    if (!s) return defaultVal;
-    if (["false", "no", "0", "off", "inactive"].includes(s)) return false;
-    if (["true", "yes", "1", "on", "active"].includes(s)) return true;
-    return defaultVal;
-  }
+  function parseSheetMatrixFromCsv(csvText) {
+    const values = parseCsvRows(csvText);
+    if (values.length === 0) return { subject: "", subjectCode: "", subjectRaw: "", questions: [] };
 
-  function normalizeQuestionType(rawType, optionsText) {
-    const t = String(rawType || "").trim().toLowerCase();
-    if (["text", "textarea", "comment", "comments", "open", "paragraph"].includes(t)) return "text";
-    if (["yesno", "yes/no", "boolean"].includes(t)) return "yesno";
-    if (["mcq", "choice", "select", "radio", "options"].includes(t)) return "mcq";
-    if (["rating", "star", "stars", "scale", "1-5"].includes(t)) return "rating";
-    if (optionsText && optionsText.includes(",") && !optionsText.includes("=")) return "mcq";
-    return "rating";
-  }
+    const r0c0 = String(values[0][0] || "").trim().toLowerCase();
+    const r1c0 = values.length > 1 ? String(values[1][0] || "").trim().toLowerCase() : "";
+    const r1c1 = values.length > 1 ? String(values[1][1] || "").trim().toLowerCase() : "";
 
-  function parseQuestionsFromCsv(csvText) {
-    const rows = parseCsvRows(csvText);
-    if (rows.length === 0) return [];
+    if (r0c0 === "subject" || r1c0 === "question" || r1c1 === "option" || r1c1 === "options") {
+      let subjRaw = "";
+      let extraCode = "";
+      for (let sc = 1; sc < values[0].length; sc++) {
+        const cellVal = String(values[0][sc] || "").trim();
+        if (cellVal) {
+          if (!subjRaw) subjRaw = cellVal;
+          else if (!extraCode) extraCode = cellVal;
+        }
+      }
+      const subjMeta = parseSubjectAndCode(subjRaw, extraCode);
 
-    const firstRow = rows[0].map((c) => c.toLowerCase());
-    let idxId = -1;
-    let idxSection = -1;
-    let idxQuestion = -1;
-    let idxType = -1;
-    let idxOptions = -1;
-    let idxRequired = -1;
-    let idxActive = -1;
+      let qHeaderIdx = values.findIndex((row, idx) => idx < 6 && String(row[0] || "").trim().toLowerCase().startsWith("question"));
+      if (qHeaderIdx === -1) qHeaderIdx = 1;
 
-    firstRow.forEach((h, idx) => {
-      if (["id", "q.id", "qid", "sr", "sr no"].includes(h)) idxId = idx;
-      else if (["section", "category", "topic"].includes(h)) idxSection = idx;
-      else if (["question", "questions", "prompt", "title", "criteria"].includes(h)) idxQuestion = idx;
-      else if (["type", "question type", "input type"].includes(h)) idxType = idx;
-      else if (["options", "choices", "scale", "placeholder"].includes(h)) idxOptions = idx;
-      else if (["required", "mandatory"].includes(h)) idxRequired = idx;
-      else if (["active", "enabled", "show", "status"].includes(h)) idxActive = idx;
-    });
+      let optionLetters = [];
+      let dataStartRow = qHeaderIdx + 1;
+      if (dataStartRow < values.length) {
+        const maybeLetters = values[dataStartRow];
+        const col0Empty = String(maybeLetters[0] || "").trim() === "";
+        const hasLetters = maybeLetters.slice(1).some((v) => String(v || "").trim() !== "");
+        if (col0Empty && hasLetters) {
+          optionLetters = maybeLetters.slice(1).map((v, i) => String(v || "").trim() || String.fromCharCode(65 + i));
+          dataStartRow++;
+        }
+      }
 
-    const hasHeader = idxQuestion !== -1 || idxId !== -1 || idxType !== -1;
-    if (idxQuestion === -1) {
-      idxQuestion = (firstRow.length >= 3 && idxId === 0) ? 2 : 0;
+      const questions = [];
+      for (let qr = dataStartRow; qr < values.length; qr++) {
+        const row = values[qr];
+        const qText = String(row[0] || "").trim();
+        if (!qText) continue;
+
+        const opts = [];
+        for (let oc = 1; oc < row.length; oc++) {
+          const optText = String(row[oc] || "").trim();
+          if (!optText) continue;
+          const letter = optionLetters[oc - 1] || String.fromCharCode(64 + oc);
+          opts.push({
+            letter,
+            label: optText,
+            score: extractOptionScore(optText, oc)
+          });
+        }
+
+        questions.push({
+          id: `Q${questions.length + 1}`,
+          question: qText,
+          type: opts.length > 0 ? "option_scale" : "text",
+          optionsList: opts,
+          required: true,
+          active: true
+        });
+      }
+
+      return { ...subjMeta, questions };
     }
 
-    const start = hasHeader ? 1 : 0;
-    const questions = [];
-
-    for (let r = start; r < rows.length; r++) {
-      const row = rows[r];
-      const qText = String(row[idxQuestion] || "").trim();
-      if (!qText) continue;
-
-      const id = idxId !== -1 && row[idxId] ? String(row[idxId]).trim() : `Q${questions.length + 1}`;
-      const section = idxSection !== -1 && row[idxSection] ? String(row[idxSection]).trim() : "General Feedback";
-      const options = idxOptions !== -1 ? String(row[idxOptions] || "").trim() : "";
-      const rawType = idxType !== -1 ? String(row[idxType] || "").trim() : "";
-      const type = normalizeQuestionType(rawType, options);
-      const required = idxRequired !== -1 ? parseBool(row[idxRequired], true) : type !== "text";
-      const active = idxActive !== -1 ? parseBool(row[idxActive], true) : true;
-
-      questions.push({ id, section, question: qText, type, options, required, active });
+    const startIdx = ["id", "question", "questions"].includes(r0c0) ? 1 : 0;
+    const flatQuestions = [];
+    for (let fr = startIdx; fr < values.length; fr++) {
+      const fq = String(values[fr][0] || "").trim();
+      if (!fq) continue;
+      flatQuestions.push({
+        id: `Q${flatQuestions.length + 1}`,
+        question: fq,
+        type: "option_scale",
+        optionsList: [1, 2, 3, 4, 5].map((n, i) => ({
+          letter: String.fromCharCode(65 + i),
+          label: String(n),
+          score: n
+        })),
+        required: true,
+        active: true
+      });
     }
 
-    return questions;
+    return {
+      subject: "Course Survey",
+      subjectCode: "",
+      subjectRaw: "Course Survey",
+      questions: flatQuestions
+    };
   }
 
   /* =========================================================
-     2. RENDER SURVEY QUESTIONS & SECRET 5-CLICK TRIGGER
+     2. RENDER EXACT EXCEL QUESTIONS & SECRET 5-CLICK TRIGGER
   ========================================================= */
   function renderSurveyQuestions() {
     if (!els.questionsContainer) return;
     els.questionsContainer.innerHTML = "";
 
-    if (state.activeQuestions.length === 0) {
-      els.questionsContainer.innerHTML = `
-        <div class="survey-card glass">
-          <div class="survey-card-inner">
-            <p class="section-caption">No active questions found in the survey sheet.</p>
-          </div>
-        </div>
-      `;
-      return;
-    }
-
-    state.activeQuestions.forEach((q, idx) => {
+    state.questions.forEach((q, idx) => {
       const card = document.createElement("section");
       card.className = "survey-card glass question-card";
       card.dataset.questionId = q.id;
@@ -504,31 +467,26 @@
       const inner = document.createElement("div");
       inner.className = "survey-card-inner";
 
-      // Trigger area: clicking 5 times on any single question header/prompt opens Professor Review
+      // Clicking 5 times on any single question's header/prompt opens Professor Review
       const triggerArea = document.createElement("div");
       triggerArea.className = "survey-question-trigger";
       triggerArea.innerHTML = `
         <div class="q-header-row">
           <div class="q-meta-pills">
             <span class="q-number-pill">Question ${idx + 1}</span>
-            <span class="q-section-pill">${escapeHtml(q.section || "Feedback")}</span>
           </div>
-          ${q.required ? '<span class="q-required-tag">* Required</span>' : '<span class="q-section-pill">Optional</span>'}
+          <span class="q-required-tag">* Required</span>
         </div>
         <h3 class="q-prompt">${escapeHtml(q.question)}</h3>
       `;
-
       triggerArea.addEventListener("click", () => handleSecretQuestionClick(q.id));
       inner.appendChild(triggerArea);
 
-      // Interactive Control
       const controlWrap = document.createElement("div");
       controlWrap.className = "q-control-wrap";
 
-      if (q.type === "rating") {
-        controlWrap.appendChild(createStarRatingControl(q));
-      } else if (q.type === "mcq" || q.type === "yesno") {
-        controlWrap.appendChild(createChoiceControl(q));
+      if (Array.isArray(q.optionsList) && q.optionsList.length > 0) {
+        controlWrap.appendChild(createOptionScaleControl(q));
       } else {
         controlWrap.appendChild(createTextControl(q));
       }
@@ -539,86 +497,33 @@
     });
   }
 
-  function createStarRatingControl(q) {
-    const wrap = document.createElement("div");
-    wrap.className = "star-rating-wrap";
+  function createOptionScaleControl(q) {
+    const grid = document.createElement("div");
+    grid.className = "option-scale-grid";
+    const cards = [];
 
-    const row = document.createElement("div");
-    row.className = "star-row";
-
-    const currentVal = Number(state.answers[q.id] || 0);
-    const caption = document.createElement("div");
-    caption.className = "star-scale-caption";
-    caption.innerHTML = `
-      <span>1 = Needs Improvement • 5 = Excellent</span>
-      <span class="star-selected-label">${currentVal ? `${currentVal}/5 (${RATING_LABELS[currentVal]})` : ""}</span>
-    `;
-
-    const selectedLabelEl = caption.querySelector(".star-selected-label");
-    const starBtns = [];
-
-    for (let s = 1; s <= 5; s++) {
+    q.optionsList.forEach((opt) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `star-btn${currentVal >= s ? " is-selected" : ""}`;
-      btn.setAttribute("aria-label", `${s} out of 5 stars`);
-      btn.innerHTML = `<span class="star-glyph">★</span><span class="star-num">${s}</span>`;
-
-      btn.addEventListener("mouseenter", () => {
-        starBtns.forEach((b, i) => b.classList.toggle("is-hovered", i < s));
-      });
-
-      btn.addEventListener("mouseleave", () => {
-        starBtns.forEach((b) => b.classList.remove("is-hovered"));
-      });
+      const isSelected = state.answers[q.id] === opt.label;
+      btn.className = `option-scale-card${isSelected ? " selected" : ""}`;
+      btn.innerHTML = `
+        <span class="option-letter-badge">${escapeHtml(opt.letter)}</span>
+        <span class="option-label-text">${escapeHtml(opt.label)}</span>
+      `;
 
       btn.addEventListener("click", () => {
-        state.answers[q.id] = s;
-        starBtns.forEach((b, i) => b.classList.toggle("is-selected", i < s));
-        selectedLabelEl.textContent = `${s}/5 (${RATING_LABELS[s]})`;
+        state.answers[q.id] = opt.label;
+        if (opt.score !== null && opt.score !== undefined) {
+          state.scores[q.id] = opt.score;
+        }
+        cards.forEach((c) => c.classList.remove("selected"));
+        btn.classList.add("selected");
         clearCardError(q.id);
-        updateProgress();
       });
 
-      starBtns.push(btn);
-      row.appendChild(btn);
-    }
-
-    wrap.appendChild(row);
-    wrap.appendChild(caption);
-    return wrap;
-  }
-
-  function createChoiceControl(q) {
-    const grid = document.createElement("div");
-    grid.className = "choice-grid";
-
-    let opts = (q.options || "")
-      .split(",")
-      .map((o) => o.trim())
-      .filter(Boolean);
-
-    if (opts.length === 0) {
-      opts = q.type === "yesno" ? ["Yes", "Maybe", "No"] : ["Strongly Agree", "Agree", "Neutral", "Disagree"];
-    }
-
-    const pills = [];
-    opts.forEach((optText) => {
-      const pill = document.createElement("button");
-      pill.type = "button";
-      pill.className = `choice-pill${state.answers[q.id] === optText ? " selected" : ""}`;
-      pill.innerHTML = `<span class="choice-dot"></span><span>${escapeHtml(optText)}</span>`;
-
-      pill.addEventListener("click", () => {
-        state.answers[q.id] = optText;
-        pills.forEach((p) => p.classList.remove("selected"));
-        pill.classList.add("selected");
-        clearCardError(q.id);
-        updateProgress();
-      });
-
-      pills.push(pill);
-      grid.appendChild(pill);
+      cards.push(btn);
+      grid.appendChild(btn);
     });
 
     return grid;
@@ -628,28 +533,25 @@
     const textarea = document.createElement("textarea");
     textarea.className = "survey-input survey-textarea";
     textarea.rows = 3;
-    textarea.placeholder = q.options || "Write your feedback here...";
+    textarea.placeholder = "Write your response here...";
     textarea.value = state.answers[q.id] || "";
 
     textarea.addEventListener("input", () => {
       state.answers[q.id] = textarea.value;
       clearCardError(q.id);
-      updateProgress();
     });
 
     return textarea;
   }
 
-  function handleSecretQuestionClick(questionId) {
+  function handleSecretQuestionClick(targetId) {
     const sc = state.secretClick;
-    if (sc.timerId) {
-      clearTimeout(sc.timerId);
-    }
+    if (sc.timerId) clearTimeout(sc.timerId);
 
-    if (sc.questionId === questionId) {
+    if (sc.targetId === targetId) {
       sc.count += 1;
     } else {
-      sc.questionId = questionId;
+      sc.targetId = targetId;
       sc.count = 1;
     }
 
@@ -660,7 +562,7 @@
     }
 
     if (sc.count >= SECRET_CLICK_TARGET) {
-      sc.questionId = null;
+      sc.targetId = null;
       sc.count = 0;
       sc.timerId = null;
       openProfessorDashboard();
@@ -668,34 +570,10 @@
     }
 
     sc.timerId = setTimeout(() => {
-      sc.questionId = null;
+      sc.targetId = null;
       sc.count = 0;
       sc.timerId = null;
     }, SECRET_CLICK_WINDOW_MS);
-  }
-
-  /* =========================================================
-     3. PROGRESS & FORM SUBMISSION
-  ========================================================= */
-  function updateProgress() {
-    const requiredQuestions = state.activeQuestions.filter((q) => q.required);
-    const total = requiredQuestions.length;
-    const answered = requiredQuestions.filter((q) => {
-      const val = state.answers[q.id];
-      return val !== undefined && val !== null && String(val).trim() !== "";
-    }).length;
-
-    const pct = total > 0 ? Math.round((answered / total) * 100) : 100;
-
-    if (els.progressLabel) {
-      els.progressLabel.textContent = `${answered} of ${total} required answered`;
-    }
-    if (els.progressPercent) {
-      els.progressPercent.textContent = `${pct}%`;
-    }
-    if (els.progressBarFill) {
-      els.progressBarFill.style.width = `${pct}%`;
-    }
   }
 
   function clearCardError(questionId) {
@@ -703,30 +581,26 @@
     if (card) card.classList.remove("has-error");
   }
 
+  /* =========================================================
+     3. SUBMIT SURVEY (ANONYMOUS + ROLL NO)
+  ========================================================= */
   async function handleSurveySubmit(e) {
     e.preventDefault();
     if (state.isSubmitting) return;
 
     hideAlert();
 
-    const course = els.surveyCourse ? els.surveyCourse.value.trim() : "";
-    const semester = els.surveySemester ? els.surveySemester.value.trim() : "";
-
-    if (!course) {
-      showAlert("error", "Please select your Course / Subject before submitting.");
-      els.surveyCourse?.focus();
-      return;
-    }
-    if (!semester) {
-      showAlert("error", "Please select your Semester before submitting.");
-      els.surveySemester?.focus();
+    const rollNo = els.studentRoll ? els.studentRoll.value.trim() : "";
+    if (!rollNo) {
+      showAlert("error", "Please enter your Roll Number before submitting.");
+      els.studentRoll?.focus();
       return;
     }
 
     let firstMissingEl = null;
-    state.activeQuestions.forEach((q) => {
+    state.questions.forEach((q) => {
       const val = state.answers[q.id];
-      const missing = q.required && (val === undefined || val === null || String(val).trim() === "");
+      const missing = val === undefined || val === null || String(val).trim() === "";
       const card = els.questionsContainer?.querySelector(`[data-question-id="${CSS.escape(q.id)}"]`);
       if (card) {
         card.classList.toggle("has-error", missing);
@@ -735,24 +609,16 @@
     });
 
     if (firstMissingEl) {
-      showAlert("error", "Please answer all required questions highlighted in red.");
+      showAlert("error", "Please answer all highlighted questions before submitting.");
       firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
 
-    const isAnonymous = els.anonymousToggle ? els.anonymousToggle.checked : true;
-    const studentName = isAnonymous ? "Anonymous" : (els.studentName?.value.trim() || "Anonymous");
-    const rollNo = isAnonymous ? "-" : (els.studentRoll?.value.trim() || "-");
-    const sapId = isAnonymous ? "-" : (els.studentSap?.value.trim() || "-");
-    const additionalComments = els.additionalComments ? els.additionalComments.value.trim() : "";
-
-    const ratingVals = state.activeQuestions
-      .filter((q) => q.type === "rating")
-      .map((q) => Number(state.answers[q.id]))
+    const scoreVals = Object.values(state.scores)
+      .map(Number)
       .filter((n) => !isNaN(n) && n >= 1 && n <= 5);
-
-    const overallAverage = ratingVals.length > 0
-      ? Number((ratingVals.reduce((a, b) => a + b, 0) / ratingVals.length).toFixed(2))
+    const overallAverage = scoreVals.length > 0
+      ? Number((scoreVals.reduce((a, b) => a + b, 0) / scoreVals.length).toFixed(2))
       : 0;
 
     const timestamp = new Date().toLocaleString("en-IN", {
@@ -769,21 +635,19 @@
     const payload = {
       action: "submitSurvey",
       timestamp,
-      course,
-      semester,
-      isAnonymous,
-      studentName,
       rollNo,
-      sapId,
+      subject: state.subject,
+      subjectCode: state.subjectCode === "—" ? "" : state.subjectCode,
+      isAnonymous: true,
       overallAverage,
-      additionalComments,
-      answers: { ...state.answers }
+      answers: { ...state.answers },
+      scores: { ...state.scores }
     };
 
     state.isSubmitting = true;
     setSubmitLoading(true);
 
-    let syncStatus = "Saved Locally (Connect Apps Script for Cloud Sync)";
+    let syncStatus = "Saved Locally (Connect Apps Script for Sheet Sync)";
     const scriptUrl = getScriptUrl();
 
     if (scriptUrl) {
@@ -826,11 +690,9 @@
     state.isSubmitting = false;
     setSubmitLoading(false);
 
-    if (els.rcptCourse) els.rcptCourse.textContent = course;
-    if (els.rcptSemester) els.rcptSemester.textContent = `Semester ${semester}`;
-    if (els.rcptParticipant) {
-      els.rcptParticipant.textContent = isAnonymous ? "Anonymous" : `${studentName}${rollNo !== "-" ? ` (${rollNo})` : ""}`;
-    }
+    if (els.rcptRollNo) els.rcptRollNo.textContent = rollNo;
+    if (els.rcptSubject) els.rcptSubject.textContent = state.subject || "—";
+    if (els.rcptSubjectCode) els.rcptSubjectCode.textContent = state.subjectCode || "—";
     if (els.rcptTimestamp) els.rcptTimestamp.textContent = timestamp;
     if (els.rcptSyncStatus) els.rcptSyncStatus.textContent = syncStatus;
 
@@ -844,18 +706,16 @@
     const label = els.btnSubmitSurvey.querySelector(".btn-label");
     const spinner = els.btnSubmitSurvey.querySelector(".btn-spinner");
     els.btnSubmitSurvey.disabled = loading;
-    if (label) label.textContent = loading ? "Submitting Feedback..." : "Submit Survey Feedback";
+    if (label) label.textContent = loading ? "Submitting..." : "Submit Anonymous Review";
     if (spinner) spinner.style.display = loading ? "inline-block" : "none";
   }
 
   function resetForm() {
     state.answers = {};
-    if (els.form) els.form.reset();
-    if (els.anonymousToggle) els.anonymousToggle.checked = true;
-    if (els.identityFieldsRow) els.identityFieldsRow.style.display = "none";
+    state.scores = {};
+    if (els.studentRoll) els.studentRoll.value = "";
     hideAlert();
     renderSurveyQuestions();
-    updateProgress();
   }
 
   function saveLocalReview(payload) {
@@ -876,7 +736,7 @@
   }
 
   /* =========================================================
-     4. HIDDEN PROFESSOR REVIEW & ANALYTICS MODAL
+     4. HIDDEN PROFESSOR REVIEW DASHBOARD
   ========================================================= */
   async function openProfessorDashboard() {
     if (!els.profModal) return;
@@ -888,7 +748,7 @@
       els.profScriptUrlInput.value = getScriptUrl();
     }
 
-    renderQuestionEditor();
+    renderQuestionPreviewList();
     await loadProfessorReviews();
   }
 
@@ -930,11 +790,13 @@
             sheetSynced = true;
             sheetReviews = json.reviews;
             if (Array.isArray(json.questions) && json.questions.length > 0) {
-              state.allQuestions = json.questions;
-              state.activeQuestions = json.questions.filter((q) => q.active !== false);
-              renderQuestionEditor();
+              state.subject = json.subject || state.subject;
+              state.subjectCode = json.subjectCode || state.subjectCode;
+              state.questions = json.questions;
+              updateSubjectDisplay();
+              renderQuestionPreviewList();
             }
-            syncText = `Live Sheet Synced (${sheetReviews.length} rows)`;
+            syncText = `Live Sheet Synced (${sheetReviews.length} reviews)`;
           } else if (json && json.message) {
             syncText = `Wrong Script (${json.message}) — Redeploy google-apps-script-survey.js`;
           }
@@ -946,7 +808,6 @@
     }
 
     state.reviews = sheetSynced ? sheetReviews : getLocalReviews();
-
     if (els.profSyncStatus) els.profSyncStatus.textContent = syncText;
 
     populateProfFilters();
@@ -954,88 +815,71 @@
   }
 
   function populateProfFilters() {
-    const courses = [...new Set(state.reviews.map((r) => r.course).filter(Boolean))];
-    const sems = [...new Set(state.reviews.map((r) => r.semester).filter(Boolean))];
+    const subjects = [...new Set(state.reviews.map((r) => {
+      const code = r.subjectCode ? ` (${r.subjectCode})` : "";
+      return r.subject ? `${r.subject}${code}` : "";
+    }).filter(Boolean))];
 
     if (els.profCourseFilter) {
       const prev = els.profCourseFilter.value;
-      els.profCourseFilter.innerHTML = `<option value="ALL">All Courses (${state.reviews.length})</option>` +
-        courses.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-      if (courses.includes(prev)) els.profCourseFilter.value = prev;
-    }
-
-    if (els.profSemFilter) {
-      const prev = els.profSemFilter.value;
-      els.profSemFilter.innerHTML = `<option value="ALL">All Semesters</option>` +
-        sems.map((s) => `<option value="${escapeHtml(s)}">Semester ${escapeHtml(s)}</option>`).join("");
-      if (sems.includes(prev)) els.profSemFilter.value = prev;
+      els.profCourseFilter.innerHTML = `<option value="ALL">All Subjects (${state.reviews.length})</option>` +
+        subjects.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      if (subjects.includes(prev)) els.profCourseFilter.value = prev;
     }
   }
 
   function getFilteredReviews() {
-    const cFilter = els.profCourseFilter ? els.profCourseFilter.value : "ALL";
-    const sFilter = els.profSemFilter ? els.profSemFilter.value : "ALL";
+    const filterVal = els.profCourseFilter ? els.profCourseFilter.value : "ALL";
+    if (filterVal === "ALL") return state.reviews;
     return state.reviews.filter((r) => {
-      if (cFilter !== "ALL" && r.course !== cFilter) return false;
-      if (sFilter !== "ALL" && r.semester !== sFilter) return false;
-      return true;
+      const code = r.subjectCode ? ` (${r.subjectCode})` : "";
+      return `${r.subject || ""}${code}` === filterVal;
     });
   }
 
   function renderProfessorAnalytics() {
     const reviews = getFilteredReviews();
     const total = reviews.length;
-    const anonCount = reviews.filter((r) => r.isAnonymous).length;
+    const rollCount = reviews.filter((r) => r.rollNo && r.rollNo !== "-").length;
 
-    const ratingQuestions = state.allQuestions.filter((q) => q.type === "rating");
-    let allStarValues = [];
+    let allScores = [];
     let positiveCount = 0;
 
-    const questionStats = state.allQuestions.map((q) => {
-      if (q.type === "rating") {
-        const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-        const vals = [];
-        reviews.forEach((r) => {
-          const v = Number(r.answers?.[q.id]);
-          if (!isNaN(v) && v >= 1 && v <= 5) {
-            counts[v]++;
-            vals.push(v);
-            allStarValues.push(v);
-            if (v >= 4) positiveCount++;
-          }
-        });
-        const avg = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
-        return { q, avg, count: vals.length, counts };
+    const questionStats = state.questions.map((q) => {
+      const optCounts = {};
+      if (Array.isArray(q.optionsList)) {
+        q.optionsList.forEach((o) => { optCounts[o.label] = 0; });
       }
+      const scoresForQ = [];
 
-      if (q.type === "mcq" || q.type === "yesno") {
-        const optCounts = {};
-        let answered = 0;
-        reviews.forEach((r) => {
-          const v = String(r.answers?.[q.id] || "").trim();
-          if (v) {
-            optCounts[v] = (optCounts[v] || 0) + 1;
-            answered++;
-          }
-        });
-        return { q, count: answered, optCounts };
-      }
+      reviews.forEach((r) => {
+        const ans = String(r.answers?.[q.id] || "").trim();
+        if (ans) {
+          optCounts[ans] = (optCounts[ans] || 0) + 1;
+        }
+        const s = Number(r.scores?.[q.id]) || extractOptionScore(ans, -1);
+        if (s !== null && !isNaN(s) && s >= 1 && s <= 5) {
+          scoresForQ.push(s);
+          allScores.push(s);
+          if (s >= 4) positiveCount++;
+        }
+      });
 
-      const texts = reviews
-        .map((r) => ({ text: String(r.answers?.[q.id] || "").trim(), by: r.studentName || "Anonymous", course: r.course }))
-        .filter((item) => item.text);
-      return { q, count: texts.length, texts };
+      const avg = scoresForQ.length > 0
+        ? scoresForQ.reduce((a, b) => a + b, 0) / scoresForQ.length
+        : 0;
+
+      return { q, avg, count: scoresForQ.length, optCounts };
     });
 
-    const overallAvg = allStarValues.length > 0
-      ? (allStarValues.reduce((a, b) => a + b, 0) / allStarValues.length).toFixed(2)
+    const overallAvg = allScores.length > 0
+      ? (allScores.reduce((a, b) => a + b, 0) / allScores.length).toFixed(2)
       : "—";
-    const positivePct = allStarValues.length > 0
-      ? `${Math.round((positiveCount / allStarValues.length) * 100)}%`
+    const positivePct = allScores.length > 0
+      ? `${Math.round((positiveCount / allScores.length) * 100)}%`
       : "—";
 
-    const ratedStats = questionStats.filter((st) => st.q.type === "rating" && st.count > 0);
-    ratedStats.sort((a, b) => b.avg - a.avg);
+    const ratedStats = questionStats.filter((st) => st.count > 0).sort((a, b) => b.avg - a.avg);
     const topStat = ratedStats[0] || null;
 
     if (els.kpiOverallAvg) els.kpiOverallAvg.textContent = overallAvg === "—" ? "—" : `${overallAvg} / 5`;
@@ -1045,10 +889,10 @@
         : renderStarString(Math.round(Number(overallAvg)));
     }
     if (els.kpiTotalResponses) els.kpiTotalResponses.textContent = String(total);
-    if (els.kpiAnonBreakdown) els.kpiAnonBreakdown.textContent = `${anonCount} anonymous • ${total - anonCount} named`;
+    if (els.kpiRollCount) els.kpiRollCount.textContent = `${rollCount} roll number(s) recorded`;
     if (els.kpiPositivePct) els.kpiPositivePct.textContent = positivePct;
     if (els.kpiTopQuestion) {
-      els.kpiTopQuestion.textContent = topStat ? topStat.q.section || topStat.q.id : "—";
+      els.kpiTopQuestion.textContent = topStat ? topStat.q.question : "—";
     }
     if (els.kpiTopScore) {
       els.kpiTopScore.textContent = topStat ? `${topStat.avg.toFixed(2)} / 5.00 (${topStat.q.id})` : "Awaiting responses";
@@ -1063,75 +907,33 @@
     if (totalReviews === 0) {
       els.profQuestionBreakdown.innerHTML = `
         <div class="prof-empty-state">
-          No student reviews recorded yet for this filter. Once students submit the survey, your rating breakdown will appear here.
+          No student reviews recorded yet. Once students submit the survey, your rating breakdown will appear here.
         </div>
       `;
       return;
     }
 
     els.profQuestionBreakdown.innerHTML = questionStats.map((st) => {
-      const { q } = st;
-      if (q.type === "rating") {
-        const bars = [5, 4, 3, 2, 1].map((star) => {
-          const c = st.counts[star] || 0;
-          const pct = st.count > 0 ? Math.round((c / st.count) * 100) : 0;
-          return `
-            <div class="dist-row">
-              <span>${star} ★</span>
-              <div class="dist-track"><div class="dist-fill" style="width:${pct}%"></div></div>
-              <span>${c} (${pct}%)</span>
-            </div>
-          `;
-        }).join("");
-
+      const entries = Object.entries(st.optCounts);
+      const totalAns = entries.reduce((sum, [, c]) => sum + c, 0);
+      const bars = entries.map(([label, c]) => {
+        const pct = totalAns > 0 ? Math.round((c / totalAns) * 100) : 0;
         return `
-          <div class="breakdown-card">
-            <div class="breakdown-top">
-              <div class="breakdown-q">${escapeHtml(q.id)}: ${escapeHtml(q.question)}</div>
-              <div class="breakdown-score">${st.count > 0 ? st.avg.toFixed(2) : "—"} ★</div>
-            </div>
-            <div class="dist-rows">${bars}</div>
+          <div class="dist-row">
+            <span title="${escapeHtml(label)}">${escapeHtml(label.length > 18 ? label.slice(0, 18) + "…" : label)}</span>
+            <div class="dist-track"><div class="dist-fill" style="width:${pct}%"></div></div>
+            <span>${c} (${pct}%)</span>
           </div>
         `;
-      }
-
-      if (q.type === "mcq" || q.type === "yesno") {
-        const entries = Object.entries(st.optCounts);
-        const bars = entries.length > 0
-          ? entries.map(([opt, c]) => {
-              const pct = st.count > 0 ? Math.round((c / st.count) * 100) : 0;
-              return `
-                <div class="dist-row">
-                  <span>${escapeHtml(opt)}</span>
-                  <div class="dist-track"><div class="dist-fill" style="width:${pct}%"></div></div>
-                  <span>${c} (${pct}%)</span>
-                </div>
-              `;
-            }).join("")
-          : `<div class="prof-hint">No responses yet.</div>`;
-
-        return `
-          <div class="breakdown-card">
-            <div class="breakdown-top">
-              <div class="breakdown-q">${escapeHtml(q.id)}: ${escapeHtml(q.question)}</div>
-              <div class="breakdown-score">${st.count} replies</div>
-            </div>
-            <div class="dist-rows">${bars}</div>
-          </div>
-        `;
-      }
-
-      const commentsHtml = st.texts.length > 0
-        ? st.texts.map((t) => `<div class="review-comment-box">“${escapeHtml(t.text)}” <span class="review-meta-sub">— ${escapeHtml(t.by)}</span></div>`).join("")
-        : `<div class="prof-hint">No written comments yet.</div>`;
+      }).join("");
 
       return `
         <div class="breakdown-card">
           <div class="breakdown-top">
-            <div class="breakdown-q">${escapeHtml(q.id)}: ${escapeHtml(q.question)}</div>
-            <div class="breakdown-score">${st.count} comments</div>
+            <div class="breakdown-q">${escapeHtml(st.q.id)}: ${escapeHtml(st.q.question)}</div>
+            <div class="breakdown-score">${st.count > 0 ? st.avg.toFixed(2) : "—"} ★</div>
           </div>
-          ${commentsHtml}
+          <div class="dist-rows">${bars}</div>
         </div>
       `;
     }).join("");
@@ -1140,37 +942,31 @@
   function renderReviewsFeed(reviews) {
     if (!els.profReviewsFeed) return;
     if (reviews.length === 0) {
-      els.profReviewsFeed.innerHTML = `<div class="prof-empty-state">No individual student reviews available yet.</div>`;
+      els.profReviewsFeed.innerHTML = `<div class="prof-empty-state">No individual anonymous reviews available yet.</div>`;
       return;
     }
 
     els.profReviewsFeed.innerHTML = reviews.map((r) => {
-      const chips = state.allQuestions.map((q) => {
+      const chips = state.questions.map((q) => {
         const ans = r.answers?.[q.id];
         if (ans === undefined || ans === null || String(ans).trim() === "") return "";
-        const display = q.type === "rating" ? `${ans} / 5 ★` : String(ans);
         return `
           <div class="review-ans-chip">
-            <span>${escapeHtml(q.id)} • ${escapeHtml(q.section)}</span>
-            <strong>${escapeHtml(display)}</strong>
+            <span>${escapeHtml(q.id)}</span>
+            <strong>${escapeHtml(String(ans))}</strong>
           </div>
         `;
       }).join("");
-
-      const commentBlock = r.additionalComments
-        ? `<div class="review-comment-box"><strong>Additional Remarks:</strong> ${escapeHtml(r.additionalComments)}</div>`
-        : "";
 
       return `
         <article class="review-item-card">
           <div class="review-item-head">
             <div>
               <div class="review-meta-main">
-                ${escapeHtml(r.studentName || "Anonymous")}
-                ${r.rollNo && r.rollNo !== "-" ? `• Roll ${escapeHtml(r.rollNo)}` : ""}
+                Anonymous Review • Roll No: ${escapeHtml(r.rollNo || "-")}
               </div>
               <div class="review-meta-sub">
-                ${escapeHtml(r.course)} • Sem ${escapeHtml(r.semester)} • ${escapeHtml(r.timestamp)}
+                ${escapeHtml(r.subject || state.subject)}${r.subjectCode ? ` (${escapeHtml(r.subjectCode)})` : ""} • ${escapeHtml(r.timestamp)}
               </div>
             </div>
             <div class="breakdown-score">
@@ -1178,131 +974,36 @@
             </div>
           </div>
           <div class="review-answers-grid">${chips}</div>
-          ${commentBlock}
         </article>
       `;
     }).join("");
   }
 
-  /* =========================================================
-     5. SHEET QUESTION EDITOR (SYNCED TO gid=0)
-  ========================================================= */
-  function renderQuestionEditor() {
-    if (!els.profQuestionEditorList) return;
-    state.editorQuestions = state.allQuestions.map((q) => ({ ...q }));
-    drawEditorRows();
-  }
+  function renderQuestionPreviewList() {
+    if (!els.profQuestionPreviewList) return;
+    if (state.questions.length === 0) {
+      els.profQuestionPreviewList.innerHTML = `<div class="prof-empty-state">No questions loaded from sheet yet.</div>`;
+      return;
+    }
 
-  function drawEditorRows() {
-    if (!els.profQuestionEditorList) return;
-    els.profQuestionEditorList.innerHTML = state.editorQuestions.map((q, idx) => `
-      <div class="q-editor-row" data-editor-idx="${idx}">
-        <div class="q-editor-grid">
-          <input type="text" class="survey-input ed-id" value="${escapeHtml(q.id)}" placeholder="Q1" aria-label="ID" />
-          <input type="text" class="survey-input ed-section" value="${escapeHtml(q.section)}" placeholder="Section" aria-label="Section" />
-          <input type="text" class="survey-input ed-question" value="${escapeHtml(q.question)}" placeholder="Question text" aria-label="Question" />
-          <select class="survey-input ed-type" aria-label="Type">
-            <option value="rating" ${q.type === "rating" ? "selected" : ""}>Rating (1-5)</option>
-            <option value="mcq" ${q.type === "mcq" ? "selected" : ""}>MCQ</option>
-            <option value="yesno" ${q.type === "yesno" ? "selected" : ""}>Yes / No</option>
-            <option value="text" ${q.type === "text" ? "selected" : ""}>Text</option>
-          </select>
-          <input type="text" class="survey-input ed-options" value="${escapeHtml(q.options || "")}" placeholder="Options / hint" aria-label="Options" />
-          <label class="prof-hint"><input type="checkbox" class="ed-req" ${q.required !== false ? "checked" : ""} /> Req</label>
-          <label class="prof-hint"><input type="checkbox" class="ed-act" ${q.active !== false ? "checked" : ""} /> Active</label>
-          <button type="button" class="prof-btn prof-btn-close ed-del" data-del-idx="${idx}" title="Remove question">✕</button>
-        </div>
+    const subjHeader = `
+      <div class="q-editor-row">
+        <strong>Subject:</strong> ${escapeHtml(state.subject || "—")}
+        ${state.subjectCode && state.subjectCode !== "—" ? ` • <strong>Code:</strong> ${escapeHtml(state.subjectCode)}` : ""}
       </div>
-    `).join("");
+    `;
 
-    els.profQuestionEditorList.querySelectorAll(".ed-del").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        collectEditorRows();
-        const delIdx = Number(btn.getAttribute("data-del-idx"));
-        state.editorQuestions.splice(delIdx, 1);
-        drawEditorRows();
-      });
-    });
-  }
+    const rows = state.questions.map((q) => {
+      const opts = (q.optionsList || []).map((o) => `${o.letter}: ${o.label}`).join(" | ");
+      return `
+        <div class="q-editor-row">
+          <div class="breakdown-q">${escapeHtml(q.id)}: ${escapeHtml(q.question)}</div>
+          <div class="prof-hint" style="margin-top: 6px;">Options: ${escapeHtml(opts || "Open Text")}</div>
+        </div>
+      `;
+    }).join("");
 
-  function collectEditorRows() {
-    if (!els.profQuestionEditorList) return;
-    const rows = els.profQuestionEditorList.querySelectorAll(".q-editor-row");
-    const updated = [];
-    rows.forEach((row, idx) => {
-      const qText = row.querySelector(".ed-question")?.value.trim() || "";
-      if (!qText) return;
-      updated.push({
-        id: row.querySelector(".ed-id")?.value.trim() || `Q${idx + 1}`,
-        section: row.querySelector(".ed-section")?.value.trim() || "General Feedback",
-        question: qText,
-        type: row.querySelector(".ed-type")?.value || "rating",
-        options: row.querySelector(".ed-options")?.value.trim() || "",
-        required: Boolean(row.querySelector(".ed-req")?.checked),
-        active: Boolean(row.querySelector(".ed-act")?.checked)
-      });
-    });
-    state.editorQuestions = updated;
-  }
-
-  function addEditorQuestionRow() {
-    collectEditorRows();
-    const nextNum = state.editorQuestions.length + 1;
-    state.editorQuestions.push({
-      id: `Q${nextNum}`,
-      section: "General Feedback",
-      question: "",
-      type: "rating",
-      options: "1=Needs Improvement, 5=Excellent",
-      required: true,
-      active: true
-    });
-    drawEditorRows();
-  }
-
-  async function saveEditedQuestionsToSheet() {
-    collectEditorRows();
-    if (state.editorQuestions.length === 0) {
-      alert("Add at least one question before saving.");
-      return;
-    }
-
-    const scriptUrl = getScriptUrl();
-    state.allQuestions = state.editorQuestions.map((q) => ({ ...q }));
-    state.activeQuestions = state.allQuestions.filter((q) => q.active !== false);
-    try {
-      localStorage.setItem(STORAGE_KEYS.QUESTIONS_CACHE, JSON.stringify(state.allQuestions));
-    } catch (e) {}
-
-    renderSurveyQuestions();
-    updateProgress();
-
-    if (!scriptUrl) {
-      alert("Questions updated locally! Connect your Google Apps Script Web App URL in the 'Sheet Connection' tab to push question edits straight to gid=0.");
-      return;
-    }
-
-    els.btnSaveQuestionsToSheet.disabled = true;
-    els.btnSaveQuestionsToSheet.textContent = "Saving...";
-
-    try {
-      await fetch(scriptUrl, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "saveQuestions",
-          questions: state.allQuestions
-        })
-      });
-      await loadSurveyQuestions();
-      alert("Questions saved to Google Sheet (gid=0)!");
-    } catch (err) {
-      console.warn("Save questions error:", err);
-      alert("Could not reach Apps Script Web App. Check the Sheet Connection tab.");
-    } finally {
-      els.btnSaveQuestionsToSheet.disabled = false;
-      els.btnSaveQuestionsToSheet.textContent = "Save Questions to Sheet";
-    }
+    els.profQuestionPreviewList.innerHTML = subjHeader + rows;
   }
 
   async function saveAndTestScriptUrl() {
@@ -1322,15 +1023,15 @@
     try {
       const res = await fetch(`${val}?action=getQuestions&t=${Date.now()}`);
       const json = await res.json();
-      if (json && json.status === "success") {
+      if (json && json.status === "success" && Array.isArray(json.questions)) {
         if (els.profConnectionMsg) {
-          els.profConnectionMsg.textContent = `✅ Connected to "${json.spreadsheetTitle || "Google Sheet"}" (${(json.questions || []).length} active questions loaded).`;
+          els.profConnectionMsg.textContent = `✅ Connected! Subject: "${json.subject || "—"}" (${json.subjectCode || "No Code"}) • ${json.questions.length} question(s) loaded.`;
         }
-        await loadSurveyQuestions();
+        await loadSurveyFromSheet();
         await loadProfessorReviews();
       } else {
         if (els.profConnectionMsg) {
-          els.profConnectionMsg.textContent = `⚠️ Script responded with: ${json?.message || "Unexpected response"}`;
+          els.profConnectionMsg.textContent = `⚠️ Script responded with "${json?.message || "Unexpected response"}". Make sure google-apps-script-survey.js is deployed on the sheet.`;
         }
       }
     } catch (err) {
@@ -1347,23 +1048,20 @@
       return;
     }
 
-    const qHeaders = state.allQuestions.map((q) => `${q.id}: ${q.question}`);
-    const headers = ["Timestamp", "Course", "Semester", "Student Name", "Roll No", "SAP ID", "Anonymous", "Overall Average", ...qHeaders, "Additional Comments"];
+    const qHeaders = state.questions.map((q) => `${q.id}: ${q.question}`);
+    const headers = ["Timestamp", "Roll No", "Subject", "Subject Code", "Anonymous", "Overall Average", ...qHeaders];
     const csvRows = [headers.map(csvEscape).join(",")];
 
     reviews.forEach((r) => {
-      const qCells = state.allQuestions.map((q) => r.answers?.[q.id] ?? "");
+      const qCells = state.questions.map((q) => r.answers?.[q.id] ?? "");
       const row = [
         r.timestamp,
-        r.course,
-        r.semester,
-        r.studentName,
         r.rollNo,
-        r.sapId,
-        r.isAnonymous ? "Yes" : "No",
+        r.subject || state.subject,
+        r.subjectCode || state.subjectCode,
+        "Yes",
         r.overallAverage || "",
-        ...qCells,
-        r.additionalComments || ""
+        ...qCells
       ];
       csvRows.push(row.map(csvEscape).join(","));
     });
@@ -1372,7 +1070,7 @@
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `dr_ranjit_patil_survey_reviews_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `survey_reviews_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1380,7 +1078,7 @@
   }
 
   /* =========================================================
-     6. UTILITIES
+     5. UTILITIES
   ========================================================= */
   function csvEscape(val) {
     const s = String(val ?? "");

@@ -6,7 +6,7 @@
 
   <title>Student Feedback & Course Survey | Dr. Ranjit A. Patil</title>
 
-  <meta name="description" content="Anonymous Student Course & Faculty Feedback Survey for Dr. Ranjit A. Patil, Department of Mechanical Engineering, SVKM's Dwarkadas J. Sanghvi College of Engineering (DJSCE)." />
+  <meta name="description" content="Anonymous Student Course & Faculty Feedback Survey for Dr. Ranjit A. Patil, SVKM's Dwarkadas J. Sanghvi College of Engineering (DJSCE)." />
   <meta name="author" content="Dr. Ranjit A. Patil" />
 
   <!-- Shared Site CSS -->
@@ -15,11 +15,11 @@
   <link rel="stylesheet" href="CSS/profile.css?v=4" />
 
   <!-- Survey Page CSS -->
-  <link rel="stylesheet" href="CSS/survey.css?v=1" />
+  <link rel="stylesheet" href="CSS/survey.css?v=2" />
 
   <!-- Shared Layout & Survey Engine -->
   <script defer src="JS/layout.js?v=18"></script>
-  <script defer src="JS/survey.js?v=1"></script>
+  <script defer src="JS/survey.js?v=2"></script>
 </head>
 
 <body>
@@ -32,33 +32,21 @@
     <div class="wrapper survey-wrapper">
 
       <!-- =========================================================
-           1. HERO BANNER
+           1. HERO BANNER (NO PROGRESS BAR)
       ========================================================= -->
       <section class="survey-hero glass">
         <div class="survey-hero-badges">
           <span class="survey-badge badge-primary">
-            <span class="live-pulse"></span> Student Feedback Portal
+            <span class="live-pulse"></span> Anonymous Review
           </span>
-          <span class="survey-badge badge-neutral">SVKM's DJSCE • Mechanical Engineering</span>
-          <span class="survey-badge badge-green" id="questionSourceBadge">Loading Questions...</span>
+          <span class="survey-badge badge-neutral">SVKM's DJSCE</span>
+          <span class="survey-badge badge-green" id="questionSourceBadge">Loading Sheet...</span>
         </div>
 
-        <h1 class="survey-title">Course &amp; Faculty Evaluation Survey</h1>
+        <h1 class="survey-title" id="heroSubjectHeading">Course &amp; Faculty Survey</h1>
         <p class="survey-subtitle">
-          Your honest feedback helps Dr. Ranjit A. Patil enhance lecture clarity, lab engagement, and course delivery.
-          Responses are saved directly for academic review.
+          Your responses are <strong>anonymous</strong>. Your Roll Number is collected only to verify course participation.
         </p>
-
-        <!-- Progress Bar -->
-        <div class="survey-progress-wrap" id="surveyProgressWrap">
-          <div class="survey-progress-meta">
-            <span id="progressLabel">0 of 0 required answered</span>
-            <span id="progressPercent">0%</span>
-          </div>
-          <div class="survey-progress-track">
-            <div class="survey-progress-fill" id="progressBarFill"></div>
-          </div>
-        </div>
       </section>
 
       <!-- =========================================================
@@ -74,104 +62,62 @@
       ========================================================= -->
       <form id="studentSurveyForm" class="survey-form-shell" novalidate>
 
-        <!-- Student & Course Context Card -->
+        <!-- Subject (from Excel) + Student Roll No Card -->
         <section class="survey-card glass">
           <div class="card-top-stripe"></div>
           <div class="survey-card-inner">
             <div class="section-heading-row">
               <div>
-                <h2 class="section-title">Course &amp; Participant Details</h2>
-                <p class="section-caption">Select your course and choose whether to respond anonymously.</p>
+                <h2 class="section-title">Subject &amp; Student Details</h2>
+                <p class="section-caption">Subject details are loaded automatically from the course sheet.</p>
               </div>
-
-              <label class="anon-toggle" for="anonymousToggle">
-                <input type="checkbox" id="anonymousToggle" checked />
-                <span class="anon-slider"></span>
-                <span class="anon-label">Submit Anonymously</span>
-              </label>
+              <span class="anon-status-pill">🔒 Anonymous Review</span>
             </div>
 
-            <div class="meta-grid">
+            <div class="subject-roll-grid">
               <div class="field-group">
-                <label class="field-label" for="surveyCourse">Course / Subject <span class="req">*</span></label>
-                <select id="surveyCourse" class="survey-input" required>
-                  <option value="">Select Course...</option>
-                  <option value="Applied Thermodynamics (DJS23MPC202)">Applied Thermodynamics (DJS23MPC202)</option>
-                  <option value="Engineering Materials (DJS23MPC203)">Engineering Materials (DJS23MPC203)</option>
-                  <option value="Manufacturing Processes (DJS23MPC204)">Manufacturing Processes (DJS23MPC204)</option>
-                  <option value="Python for Mechanical Engineering Laboratory (DJS23MPC205)">Python for Mechanical Engineering Lab (DJS23MPC205)</option>
-                  <option value="Product Life Cycle Management (DJS23MPC206)">Product Life Cycle Management (DJS23MPC206)</option>
-                  <option value="Management Information System (DJS23MPC207)">Management Information System (DJS23MPC207)</option>
-                  <option value="Operations Research (DJS23MPC208)">Operations Research (DJS23MPC208)</option>
-                  <option value="Electric Vehicle System Design & Safety (DJS22MEHN1C4)">Electric Vehicle System Design &amp; Safety (DJS22MEHN1C4)</option>
-                  <option value="Mathematics for Mechanical Engineering (DJS23MPC201)">Mathematics for Mechanical Engineering (DJS23MPC201)</option>
-                  <option value="Project / Mentorship / Other">Project / Mentorship / Other</option>
-                </select>
+                <span class="field-label">Subject (From Sheet)</span>
+                <div class="readonly-pill-box" id="surveySubjectDisplay">Loading...</div>
               </div>
 
               <div class="field-group">
-                <label class="field-label" for="surveySemester">Semester <span class="req">*</span></label>
-                <select id="surveySemester" class="survey-input" required>
-                  <option value="">Select Semester...</option>
-                  <option value="I">Semester I</option>
-                  <option value="II">Semester II</option>
-                  <option value="III">Semester III</option>
-                  <option value="IV">Semester IV</option>
-                  <option value="V">Semester V</option>
-                  <option value="VI">Semester VI</option>
-                  <option value="VII">Semester VII</option>
-                  <option value="VIII">Semester VIII</option>
-                </select>
+                <span class="field-label">Subject Code</span>
+                <div class="readonly-pill-box" id="surveySubjectCodeDisplay">—</div>
               </div>
-            </div>
 
-            <!-- Optional Identity Fields (shown only when Anonymous is OFF) -->
-            <div class="identity-grid" id="identityFieldsRow" style="display: none;">
               <div class="field-group">
-                <label class="field-label" for="studentName">Student Name</label>
-                <input type="text" id="studentName" class="survey-input" placeholder="e.g. Aditya Sharma" autocomplete="name" />
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="studentRoll">Roll Number</label>
-                <input type="text" id="studentRoll" class="survey-input" placeholder="e.g. M142" />
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="studentSap">SAP ID</label>
-                <input type="text" id="studentSap" class="survey-input" placeholder="e.g. 60005250183" />
+                <label class="field-label" for="studentRoll">Roll No <span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="studentRoll"
+                  class="survey-input"
+                  placeholder="Enter your Roll No (e.g. M194)"
+                  required
+                />
               </div>
             </div>
           </div>
         </section>
 
-        <!-- Dynamic Questions Container (Populated from Google Sheet gid=0) -->
+        <!-- Dynamic Questions Container (ONLY questions from Google Sheet gid=0) -->
         <div id="questionsContainer" class="questions-stack">
           <div class="survey-card glass loading-card">
             <div class="survey-card-inner loading-inner">
               <div class="spinner-ring"></div>
-              <p>Loading live survey questions from Google Sheet...</p>
+              <p>Loading survey questions from Google Sheet...</p>
             </div>
           </div>
         </div>
 
-        <!-- Additional Comments & Submit Card -->
-        <section class="survey-card glass" id="submitSectionCard">
+        <!-- Submit Card -->
+        <section class="survey-card glass" id="submitSectionCard" style="display: none;">
           <div class="survey-card-inner">
-            <div class="field-group">
-              <label class="field-label" for="additionalComments">Additional Suggestions or Remarks (Optional)</label>
-              <textarea
-                id="additionalComments"
-                class="survey-input survey-textarea"
-                rows="3"
-                placeholder="Anything specific that worked well or could be improved..."
-              ></textarea>
-            </div>
-
-            <div class="submit-row">
+            <div class="submit-row" style="margin-top: 0;">
               <button type="button" id="btnResetSurvey" class="btn-secondary">
-                Reset Form
+                Reset
               </button>
               <button type="submit" id="btnSubmitSurvey" class="btn-primary">
-                <span class="btn-label">Submit Survey Feedback</span>
+                <span class="btn-label">Submit Anonymous Review</span>
                 <span class="btn-spinner" style="display: none;"></span>
               </button>
             </div>
@@ -189,21 +135,25 @@
           <div class="receipt-check">✓</div>
           <h2 class="receipt-title">Thank You for Your Feedback!</h2>
           <p class="receipt-subtitle">
-            Your evaluation has been recorded successfully. Your input directly supports continuous teaching improvement.
+            Your anonymous evaluation has been recorded successfully.
           </p>
 
           <div class="receipt-meta-box">
             <div class="receipt-row">
-              <span>Course</span>
-              <strong id="rcptCourse">—</strong>
+              <span>Review Mode</span>
+              <strong>Anonymous</strong>
             </div>
             <div class="receipt-row">
-              <span>Semester</span>
-              <strong id="rcptSemester">—</strong>
+              <span>Roll No</span>
+              <strong id="rcptRollNo">—</strong>
             </div>
             <div class="receipt-row">
-              <span>Participant</span>
-              <strong id="rcptParticipant">Anonymous</strong>
+              <span>Subject</span>
+              <strong id="rcptSubject">—</strong>
+            </div>
+            <div class="receipt-row">
+              <span>Subject Code</span>
+              <strong id="rcptSubjectCode">—</strong>
             </div>
             <div class="receipt-row">
               <span>Submitted At</span>
@@ -239,7 +189,7 @@
           <h2 id="profModalTitle">Dr. Ranjit A. Patil — Student Review Dashboard</h2>
         </div>
         <div class="prof-header-actions">
-          <button type="button" id="btnProfRefresh" class="prof-btn prof-btn-outline" title="Sync latest data from Google Sheet">
+          <button type="button" id="btnProfRefresh" class="prof-btn prof-btn-outline">
             ↻ Refresh Sheet
           </button>
           <a
@@ -274,15 +224,9 @@
         <div class="prof-tab-pane active" id="profPaneOverview">
           <div class="prof-filter-bar">
             <div class="prof-filter-group">
-              <label for="profCourseFilter">Filter Course</label>
+              <label for="profCourseFilter">Filter Subject</label>
               <select id="profCourseFilter" class="survey-input">
-                <option value="ALL">All Courses</option>
-              </select>
-            </div>
-            <div class="prof-filter-group">
-              <label for="profSemFilter">Filter Semester</label>
-              <select id="profSemFilter" class="survey-input">
-                <option value="ALL">All Semesters</option>
+                <option value="ALL">All Subjects</option>
               </select>
             </div>
             <div class="prof-sync-pill" id="profSyncStatus">Ready</div>
@@ -296,24 +240,23 @@
               <span class="kpi-sub" id="kpiOverallStars">Out of 5.00</span>
             </div>
             <div class="prof-kpi-card">
-              <span class="kpi-label">Total Responses</span>
+              <span class="kpi-label">Total Anonymous Reviews</span>
               <strong class="kpi-value" id="kpiTotalResponses">0</strong>
-              <span class="kpi-sub" id="kpiAnonBreakdown">0 anonymous</span>
+              <span class="kpi-sub" id="kpiRollCount">0 roll numbers recorded</span>
             </div>
             <div class="prof-kpi-card">
-              <span class="kpi-label">Positive Ratings (4★–5★)</span>
+              <span class="kpi-label">Positive Ratings (4–5)</span>
               <strong class="kpi-value" id="kpiPositivePct">—</strong>
-              <span class="kpi-sub">Across all rating criteria</span>
+              <span class="kpi-sub">Across all sheet questions</span>
             </div>
             <div class="prof-kpi-card">
-              <span class="kpi-label">Highest Rated Area</span>
+              <span class="kpi-label">Highest Rated Question</span>
               <strong class="kpi-value kpi-small" id="kpiTopQuestion">—</strong>
               <span class="kpi-sub" id="kpiTopScore">—</span>
             </div>
           </div>
 
-          <!-- Per-Question Breakdown -->
-          <h3 class="prof-section-heading">Question-by-Question Rating Breakdown</h3>
+          <h3 class="prof-section-heading">Question-by-Question Breakdown</h3>
           <div id="profQuestionBreakdown" class="prof-breakdown-list"></div>
         </div>
 
@@ -322,18 +265,14 @@
           <div id="profReviewsFeed" class="prof-reviews-feed"></div>
         </div>
 
-        <!-- TAB 3: SHEET QUESTIONS -->
+        <!-- TAB 3: SHEET QUESTIONS PREVIEW -->
         <div class="prof-tab-pane" id="profPaneQuestions">
           <div class="prof-q-toolbar">
             <p class="prof-hint">
-              Questions are loaded live from <strong>gid=0</strong> of your Google Sheet. Edit directly in the sheet or manage them below and sync back.
+              Questions, options, Subject, and Subject Code are read directly from <strong>gid=0</strong> of your Google Sheet. Edit any row or option directly in the Google Sheet and click <strong>Refresh Sheet</strong>.
             </p>
-            <div class="prof-q-actions">
-              <button type="button" id="btnAddQuestionRow" class="prof-btn prof-btn-outline">+ Add Question</button>
-              <button type="button" id="btnSaveQuestionsToSheet" class="prof-btn prof-btn-primary">Save Questions to Sheet</button>
-            </div>
           </div>
-          <div id="profQuestionEditorList" class="prof-q-editor-list"></div>
+          <div id="profQuestionPreviewList" class="prof-q-editor-list"></div>
         </div>
 
         <!-- TAB 4: CONNECTION & SETUP -->
@@ -341,8 +280,7 @@
           <div class="prof-settings-card">
             <h3>Google Apps Script Web App URL</h3>
             <p class="prof-hint">
-              To push student responses to the <strong>Responses</strong> tab and read live reviews from your sheet, deploy
-              <code>google-apps-script-survey.js</code> as a Web App on your spreadsheet and paste the <code>/exec</code> URL below (or set <code>SURVEY_APPS_SCRIPT_URL</code> in <code>JS/survey.js</code>).
+              Deploy <code>google-apps-script-survey.js</code> as a Web App on your spreadsheet so the survey loads your exact questions &amp; subject from <strong>gid=0</strong> and saves student reviews into <strong>Responses</strong>.
             </p>
             <div class="prof-url-row">
               <input type="url" id="profScriptUrlInput" class="survey-input" placeholder="https://script.google.com/macros/s/.../exec" />
@@ -354,9 +292,9 @@
               <h4>Quick 4-Step Sheet Setup</h4>
               <ol>
                 <li>Open your Google Sheet → <strong>Extensions → Apps Script</strong>.</li>
-                <li>Paste the code from <code>google-apps-script-survey.js</code> and click <strong>Save</strong>.</li>
-                <li>Reload the Sheet and run <strong>📋 Faculty Survey → ⚡ 1. Setup Questions &amp; Responses Tabs</strong>.</li>
-                <li>Click <strong>Deploy → New deployment → Web app</strong> (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>) and paste the Web App URL above or in <code>JS/survey.js</code>.</li>
+                <li>Replace <code>Code.gs</code> with the contents of <code>google-apps-script-survey.js</code> and click <strong>Save</strong>.</li>
+                <li>Click <strong>Deploy → Manage deployments → Edit → Version: New version → Deploy</strong> (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>).</li>
+                <li>Reload your Sheet and run <strong>📋 Faculty Survey → ⚡ 1. Setup Responses Tab</strong>.</li>
               </ol>
             </div>
           </div>
