@@ -941,7 +941,7 @@ html[data-theme="dark"] .badge-college {
   font-size: 1.05rem !important;
 }
 
-.sheet-sync-box {
+.portal-sync-box {
   display: flex;
   align-items: center;
   gap: 12px;

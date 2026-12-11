@@ -10,17 +10,16 @@
 (function () {
   "use strict";
 
-  const DEFAULT_APPS_SCRIPT_URL =
-    "https://script.google.com/macros/s/AKfycbyeq889-13xRACv6m2J6IlPKC1AEEhliqOFhR_z7VPU-YbX7fpVKNFUihAZgu3FFdkswQ/exec";
+  const DEFAULT_API_ENDPOINT = "/api/attendance";
 
   const STORAGE_KEYS = {
-    SCRIPT_URL: "djsce_att_script_url_v3",
+    API_URL: "djsce_att_api_url_v5",
     DEVICE_UUID: "djsce_att_device_uuid_v2",
     SLOT_DEVICE_LOCK: "djsce_att_slot_locks_v2",
     LOCAL_LOGS: "djsce_att_logs_v2"
   };
 
-  /* Fallback roster & timetable used only when Google Sheet webhook is offline */
+  /* Fallback roster & timetable used only when backend service is offline */
   const FALLBACK_GR_ROSTER = [
     { sapId: "60005240027", rollNo: "M194", name: "Kartik", semester: "VIII", batch: "B1", enrolledCourses: ["DJS23MPC208", "DJS22MEHN1C4"], status: "Active" },
     { sapId: "60005250183", rollNo: "M142", name: "Priyal Manish Patil", semester: "III", batch: "B1", enrolledCourses: ["DJS23MPC203", "DJS23MPC205"], status: "Active" },
@@ -61,7 +60,7 @@
       facultyName: "Dr. Ranjit A. Patil",
       term: "Academic Term 2026-27"
     },
-    isSheetLive: false,
+    isBackendLive: false,
     timetable: [],
     activeSlots: [],
     nextSlot: null,
@@ -190,7 +189,7 @@
       facultySearchInput: document.getElementById("facultySearchInput"),
       btnRefreshFacultyData: document.getElementById("btnRefreshFacultyData"),
       facultyRecordsBody: document.getElementById("facultyRecordsBody"),
-      btnSetupSheetsRemote: document.getElementById("btnSetupSheetsRemote"),
+      btnInitDbRemote: document.getElementById("btnInitDbRemote"),
       remoteSetupStatus: document.getElementById("remoteSetupStatus"),
       chkRequireRoomQrToggle: document.getElementById("chkRequireRoomQrToggle"),
       btnSaveRoomQrSetting: document.getElementById("btnSaveRoomQrSetting"),
@@ -285,8 +284,8 @@
     if (els.btnFacultyOverrideMark) {
       els.btnFacultyOverrideMark.addEventListener("click", submitFacultyOverride);
     }
-    if (els.btnSetupSheetsRemote) {
-      els.btnSetupSheetsRemote.addEventListener("click", runRemoteSheetSetup);
+    if (els.btnInitDbRemote) {
+      els.btnInitDbRemote.addEventListener("click", runRemoteDbSetup);
     }
     if (els.btnSaveRoomQrSetting) {
       els.btnSaveRoomQrSetting.addEventListener("click", saveRoomQrSetting);
@@ -302,20 +301,26 @@
     }
   }
 
-  function getScriptUrl() {
+  function getEndpointUrl() {
     try {
-      const saved = localStorage.getItem(STORAGE_KEYS.SCRIPT_URL);
-      if (saved && saved.startsWith("https://script.google.com/")) return saved.trim();
+      const saved = localStorage.getItem(STORAGE_KEYS.API_URL);
+      if (saved && (saved.startsWith("/") || saved.startsWith("https://"))) return saved.trim();
     } catch (e) {}
-    return DEFAULT_APPS_SCRIPT_URL;
+    return DEFAULT_API_ENDPOINT;
+  }
+
+  function buildApiUrl(params) {
+    const url = new URL(getEndpointUrl(), window.location.origin);
+    Object.keys(params || {}).forEach((k) => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== "") {
+        url.searchParams.set(k, String(params[k]));
+      }
+    });
+    return url.toString();
   }
 
   function checkUrlOverrides() {
     const params = new URLSearchParams(window.location.search);
-    const scriptUrl = params.get("script");
-    if (scriptUrl && scriptUrl.startsWith("https://script.google.com/")) {
-      localStorage.setItem(STORAGE_KEYS.SCRIPT_URL, scriptUrl.trim());
-    }
     const rkey = params.get("rkey") || params.get("key") || "";
     if (rkey && els.attRoomKeyInput) {
       els.attRoomKeyInput.value = rkey.trim();
@@ -444,15 +449,14 @@
   }
 
   async function loadBootstrap() {
-    const url = getScriptUrl();
-    if (els.facultyScriptUrlInput) els.facultyScriptUrlInput.value = url;
+    if (els.facultyScriptUrlInput) els.facultyScriptUrlInput.value = getEndpointUrl();
 
     try {
-      const res = await fetch(`${url}?action=getBootstrap&t=${Date.now()}`);
+      const res = await fetch(buildApiUrl({ action: "getBootstrap", t: Date.now() }));
       if (res.ok) {
         const json = await res.json();
         if (json && json.status === "success" && Array.isArray(json.timetable)) {
-          state.isSheetLive = true;
+          state.isBackendLive = true;
           state.config = { ...state.config, ...(json.config || {}) };
           state.timetable = json.timetable;
           state.serverNow = json.serverNow;
@@ -464,7 +468,7 @@
             state.serverTimeOffsetMs = (srvMins - locMins) * 60000;
           }
           if (els.scheduleSourceBadge) {
-            els.scheduleSourceBadge.textContent = "🟢 Live Google Sheet Sync";
+            els.scheduleSourceBadge.textContent = "🟢 Live Schedule";
           }
         }
       }
@@ -472,10 +476,10 @@
       console.warn("Bootstrap fetch fell back to built-in schedule:", err);
     }
 
-    if (!state.isSheetLive || state.timetable.length === 0) {
+    if (!state.isBackendLive || state.timetable.length === 0) {
       state.timetable = FALLBACK_TIMETABLE.map((s) => ({ ...s }));
       if (els.scheduleSourceBadge) {
-        els.scheduleSourceBadge.textContent = "🟡 Demo Schedule (Deploy Updated GAS for Live Sheet)";
+        els.scheduleSourceBadge.textContent = "🟡 Offline Schedule";
       }
     }
 
@@ -657,13 +661,9 @@
     }
 
     let student = null;
-    if (state.isSheetLive) {
+    if (state.isBackendLive) {
       try {
-        const url = new URL(getScriptUrl());
-        url.searchParams.set("action", "lookupStudent");
-        if (sap) url.searchParams.set("sapId", sap);
-        if (roll) url.searchParams.set("rollNo", roll);
-        const res = await fetch(url.toString());
+        const res = await fetch(buildApiUrl({ action: "lookupStudent", sapId: sap, rollNo: roll }));
         if (res.ok) {
           const json = await res.json();
           if (json.status === "success" && json.student) {
@@ -905,27 +905,28 @@
     showAlert("info", `Verifying & recording attendance for ${state.matchedStudent.name} in ${slot.courseCode}...`);
 
     let serverRecord = null;
-    let syncedToSheet = false;
+    let syncedToServer = false;
 
     try {
-      const url = new URL(getScriptUrl());
-      url.searchParams.set("action", "markAttendance");
-      url.searchParams.set("sapId", state.matchedStudent.sapId);
-      url.searchParams.set("rollNo", state.matchedStudent.rollNo);
-      url.searchParams.set("courseCode", slot.courseCode);
-      url.searchParams.set("slotId", slot.slotId);
-      url.searchParams.set("roomKey", (els.attRoomKeyInput.value || "").trim());
-      url.searchParams.set("deviceHash", state.deviceHash);
-      url.searchParams.set("lat", state.userLocation ? state.userLocation.latitude : state.config.campusLat);
-      url.searchParams.set("lng", state.userLocation ? state.userLocation.longitude : state.config.campusLng);
-      url.searchParams.set("accuracy", state.userLocation ? state.userLocation.accuracy : 10);
+      const apiUrl = buildApiUrl({
+        action: "markAttendance",
+        sapId: state.matchedStudent.sapId,
+        rollNo: state.matchedStudent.rollNo,
+        courseCode: slot.courseCode,
+        slotId: slot.slotId,
+        roomKey: (els.attRoomKeyInput.value || "").trim(),
+        deviceHash: state.deviceHash,
+        lat: state.userLocation ? state.userLocation.latitude : state.config.campusLat,
+        lng: state.userLocation ? state.userLocation.longitude : state.config.campusLng,
+        accuracy: state.userLocation ? state.userLocation.accuracy : 10
+      });
 
-      const res = await fetch(url.toString(), { method: "GET", cache: "no-cache" });
+      const res = await fetch(apiUrl, { method: "GET", cache: "no-cache" });
       if (res.ok) {
         const json = await res.json();
         if (json.status === "success" && json.record) {
           serverRecord = json.record;
-          syncedToSheet = true;
+          syncedToServer = true;
         } else if (json.status === "error") {
           state.isSubmitting = false;
           setSubmitLoading(false);
@@ -934,7 +935,7 @@
         }
       }
     } catch (err) {
-      console.warn("Apps Script unreachable; recording local fallback.", err);
+      console.warn("Attendance server unreachable; recording offline fallback.", err);
     }
 
     const nowInfo = getLocalIstInfo();
@@ -968,7 +969,7 @@
 
     state.isSubmitting = false;
     setSubmitLoading(false);
-    renderReceipt(record, syncedToSheet);
+    renderReceipt(record, syncedToServer);
     showAlert("success", `✅ Recorded ${record.statusRecorded} for ${record.studentName} in ${record.courseCode}.`);
   }
 
@@ -980,7 +981,7 @@
     if (spinner) spinner.style.display = loading ? "inline-block" : "none";
   }
 
-  function renderReceipt(rec, syncedToSheet) {
+  function renderReceipt(rec, syncedToServer) {
     els.rcptStatusBadge.textContent = `✓ MARKED AS ${String(rec.statusRecorded || "PRESENT").toUpperCase()}`;
     els.rcptStudentName.textContent = rec.studentName;
     els.rcptSapRoll.textContent = `${rec.sapId} / ${rec.rollNo}`;
@@ -990,9 +991,9 @@
     els.rcptStanding.textContent = `${rec.attended} / ${rec.conducted} (${rec.attendancePercent})`;
     els.rcptSemester.textContent = `Semester ${rec.semester}`;
     els.rcptTimestamp.textContent = rec.timestamp;
-    els.rcptSyncMessage.innerHTML = syncedToSheet
-      ? `<strong>Synced to Google Sheet:</strong> Logged in <code>Attendance record</code> &amp; updated in <code>Course Summary</code>.`
-      : `<strong>Saved Locally (Offline Fallback):</strong> Deploy updated <code>google-apps-script-attendance.js</code> to sync directly to Google Sheets.`;
+    els.rcptSyncMessage.innerHTML = syncedToServer
+      ? `<strong>Attendance Recorded:</strong> Verified and saved to the DJSCE department attendance register.`
+      : `<strong>Saved Offline:</strong> Pending server sync — please check your internet connection.`;
 
     els.attendanceReceiptSection.style.display = "block";
     els.attendanceReceiptSection.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1075,16 +1076,13 @@
     } else {
       state.facultyPin = "";
       els.facultyPinError.style.display = "block";
-      els.facultyPinError.textContent = "Invalid Faculty PIN (or deploy updated Apps Script).";
+      els.facultyPinError.textContent = "Invalid Faculty PIN or attendance server unreachable.";
     }
   }
 
   async function fetchFacultyDashboard() {
     try {
-      const url = new URL(getScriptUrl());
-      url.searchParams.set("action", "facultyDashboard");
-      url.searchParams.set("pin", state.facultyPin);
-      const res = await fetch(url.toString(), { cache: "no-cache" });
+      const res = await fetch(buildApiUrl({ action: "facultyDashboard", pin: state.facultyPin }), { cache: "no-cache" });
       if (res.ok) {
         const json = await res.json();
         if (json.status === "success") {
@@ -1161,55 +1159,53 @@
     const slotId = els.ovSlotSelect.value;
     if (!idVal || !slotId) return;
 
-    const url = new URL(getScriptUrl());
-    url.searchParams.set("action", "markAttendance");
-    if (/^\d{8,}$/.test(idVal)) url.searchParams.set("sapId", idVal);
-    else url.searchParams.set("rollNo", idVal.toUpperCase());
-    url.searchParams.set("slotId", slotId);
-    url.searchParams.set("facultyPin", state.facultyPin);
+    const params = {
+      action: "markAttendance",
+      slotId: slotId,
+      facultyPin: state.facultyPin
+    };
+    if (/^\d{8,}$/.test(idVal)) params.sapId = idVal;
+    else params.rollNo = idVal.toUpperCase();
 
-    const res = await fetch(url.toString());
+    const res = await fetch(buildApiUrl(params));
     const json = await res.json();
     alert(json.message || "Override completed");
     if (json.status === "success") fetchFacultyDashboard();
   }
 
   async function revokeAttendanceRow(rowNumber) {
-    if (!confirm(`Revoke attendance record at sheet row ${rowNumber}?`)) return;
-    const url = new URL(getScriptUrl());
-    url.searchParams.set("action", "revokeRecord");
-    url.searchParams.set("pin", state.facultyPin);
-    url.searchParams.set("rowNumber", rowNumber);
-    const res = await fetch(url.toString());
+    if (!confirm(`Revoke attendance record #${rowNumber}?`)) return;
+    const res = await fetch(buildApiUrl({
+      action: "revokeRecord",
+      pin: state.facultyPin,
+      rowNumber: rowNumber
+    }));
     const json = await res.json();
     alert(json.message || "Done");
     fetchFacultyDashboard();
   }
 
-  async function runRemoteSheetSetup() {
-    if (!confirm("Initialize/Reset all 5 Attendance tabs (Config, G.R., Timetable, Attendance record, Course Summary)?")) return;
-    els.remoteSetupStatus.textContent = "Setting up Google Sheet tabs...";
+  async function runRemoteDbSetup() {
+    if (!confirm("Initialize/Reset attendance database tables, timetable, and starter roster?")) return;
+    els.remoteSetupStatus.textContent = "Initializing attendance database...";
     try {
-      const url = new URL(getScriptUrl());
-      url.searchParams.set("action", "setupSheets");
-      url.searchParams.set("pin", state.facultyPin);
-      const res = await fetch(url.toString());
+      const res = await fetch(buildApiUrl({ action: "setupSheets", pin: state.facultyPin }));
       const json = await res.json();
-      els.remoteSetupStatus.textContent = json.message || "Setup finished.";
+      els.remoteSetupStatus.textContent = json.message || "Database setup finished.";
       await loadBootstrap();
     } catch (e) {
-      els.remoteSetupStatus.textContent = "Could not reach Apps Script. Run setupAttendanceSheets() inside Apps Script editor.";
+      els.remoteSetupStatus.textContent = "Could not reach attendance service.";
     }
   }
 
   async function saveRoomQrSetting() {
     const val = els.chkRequireRoomQrToggle.checked ? "TRUE" : "FALSE";
-    const url = new URL(getScriptUrl());
-    url.searchParams.set("action", "updateConfig");
-    url.searchParams.set("pin", state.facultyPin);
-    url.searchParams.set("key", "REQUIRE_ROOM_QR");
-    url.searchParams.set("value", val);
-    const res = await fetch(url.toString());
+    const res = await fetch(buildApiUrl({
+      action: "updateConfig",
+      pin: state.facultyPin,
+      key: "REQUIRE_ROOM_QR",
+      value: val
+    }));
     const json = await res.json();
     alert(json.message || "Saved");
     await loadBootstrap();
@@ -1231,10 +1227,10 @@
 
   function saveScriptUrlSetting() {
     const v = els.facultyScriptUrlInput.value.trim();
-    if (v.startsWith("https://script.google.com/")) {
-      localStorage.setItem(STORAGE_KEYS.SCRIPT_URL, v);
+    if (v.startsWith("/") || v.startsWith("https://")) {
+      localStorage.setItem(STORAGE_KEYS.API_URL, v);
       loadBootstrap();
-      alert("Apps Script URL saved & synced.");
+      alert("API endpoint saved & synced.");
     }
   }
 

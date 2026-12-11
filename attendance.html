@@ -14,14 +14,14 @@
   <link rel="stylesheet" href="CSS/footer.css?v=4" />
 
   <!-- Attendance specific CSS (Supports Light iPhone Burgundy & Dark Amber) -->
-  <link rel="stylesheet" href="CSS/attendance.css?v=4" />
+  <link rel="stylesheet" href="CSS/attendance.css?v=5" />
 
   <!-- QR generator used ONLY inside PIN-locked Faculty Console for 1-time permanent room posters -->
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
   <!-- Layout Loader & Attendance Engine -->
   <script defer src="JS/layout.js?v=20"></script>
-  <script defer src="JS/attendance.js?v=4"></script>
+  <script defer src="JS/attendance.js?v=5"></script>
 </head>
 
 <body>
@@ -276,10 +276,10 @@
             </div>
           </div>
 
-          <div class="sheet-sync-box">
+          <div class="portal-sync-box">
             <span class="sync-icon">📊</span>
             <div class="sync-text" id="rcptSyncMessage">
-              <strong>Recorded to Google Sheet:</strong> Logged in <code>Attendance record</code> &amp; <code>Course Summary</code>.
+              <strong>Attendance Recorded:</strong> Verified and saved to the DJSCE department attendance register.
             </div>
           </div>
 
@@ -329,7 +329,7 @@
       <div class="faculty-modal-header">
         <div>
           <h2 class="faculty-modal-title">🛡️ Faculty Attendance Console</h2>
-          <p class="faculty-modal-sub">Live audit, sheet setup, overrides &amp; 1-time permanent room posters</p>
+          <p class="faculty-modal-sub">Live audit, database setup, overrides &amp; 1-time permanent room posters</p>
         </div>
         <button type="button" id="btnCloseFacultyModal" class="faculty-close-btn">&times;</button>
       </div>
@@ -348,7 +348,7 @@
       <div id="facultyConsoleBody" style="display: none;">
         <div class="faculty-tabs">
           <button type="button" class="faculty-tab active" data-tab="audit">Live Audit &amp; Overrides</button>
-          <button type="button" class="faculty-tab" data-tab="config">Sheet Setup &amp; Security</button>
+          <button type="button" class="faculty-tab" data-tab="config">Database &amp; Security</button>
           <button type="button" class="faculty-tab" data-tab="posters">1-Time Room QR Posters</button>
         </div>
 
@@ -402,12 +402,12 @@
           </div>
         </div>
 
-        <!-- TAB 2: SHEET SETUP & CONFIG -->
+        <!-- TAB 2: DATABASE & SECURITY CONFIG -->
         <div class="faculty-tab-pane" id="tabConfig" style="display: none;">
           <div class="config-card-box">
-            <h3>Google Sheet Auto-Setup</h3>
-            <p>Initialize/reset all 5 tabs (<code>Config</code>, <code>G.R.</code>, <code>Timetable</code>, <code>Attendance record</code>, <code>Course Summary</code>).</p>
-            <button type="button" id="btnSetupSheetsRemote" class="btn-submit-att">⚡ Initialize / Reset All 5 Sheet Tabs</button>
+            <h3>Attendance Database Initialization</h3>
+            <p>Initialize or reset the attendance database tables, timetable slots, and student roster.</p>
+            <button type="button" id="btnInitDbRemote" class="btn-submit-att">⚡ Initialize / Reset Database</button>
             <div id="remoteSetupStatus" class="remote-status-msg"></div>
           </div>
 
@@ -418,7 +418,7 @@
                 <input type="checkbox" id="chkRequireRoomQrToggle" />
                 Require Static Classroom Wall QR Key (<code>REQUIRE_ROOM_QR</code>)
               </label>
-              <button type="button" id="btnSaveRoomQrSetting" class="btn-utility-pill">Save to Sheet</button>
+              <button type="button" id="btnSaveRoomQrSetting" class="btn-utility-pill">Save Setting</button>
             </div>
 
             <div class="config-toggle-row" style="margin-top: 12px;">
@@ -430,9 +430,9 @@
           </div>
 
           <div class="config-card-box">
-            <h3>Apps Script Webhook URL</h3>
+            <h3>Attendance API Endpoint</h3>
             <div class="pin-input-row">
-              <input type="url" id="facultyScriptUrlInput" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
+              <input type="text" id="facultyScriptUrlInput" class="form-input" placeholder="/api/attendance" />
               <button type="button" id="btnSaveScriptUrl" class="btn-utility-pill">Save &amp; Sync</button>
             </div>
           </div>
