@@ -103,7 +103,6 @@
 
   function cacheDom() {
     els = {
-      termBadge: document.getElementById("termBadge"),
       btnRefreshSchedule: document.getElementById("btnRefreshSchedule"),
       btnOpenFacultyModal: document.getElementById("btnOpenFacultyModal"),
       serverClockDisplay: document.getElementById("serverClockDisplay"),
@@ -120,7 +119,6 @@
       gpsStatusDetails: document.getElementById("gpsStatusDetails"),
       distanceMetricRow: document.getElementById("distanceMetricRow"),
       distanceMetricValue: document.getElementById("distanceMetricValue"),
-      radarPin: document.getElementById("radarPin"),
       btnVerifyLocation: document.getElementById("btnVerifyLocation"),
 
       chkTimetable: document.getElementById("chkTimetable"),
@@ -149,7 +147,6 @@
       enrolledCoursesPills: document.getElementById("enrolledCoursesPills"),
 
       attSlotSelect: document.getElementById("attSlotSelect"),
-      slotSelectHint: document.getElementById("slotSelectHint"),
       roomKeyField: document.getElementById("roomKeyField"),
       attRoomKeyInput: document.getElementById("attRoomKeyInput"),
 
@@ -495,15 +492,12 @@
   }
 
   function applyConfigToUi() {
-    if (els.termBadge && state.config.term) {
-      els.termBadge.textContent = state.config.term;
-    }
     if (els.geofenceMetaText) {
       els.geofenceMetaText.innerHTML = `Building Perimeter: <code>&le; ${state.config.geofenceRadiusM}m</code> &bull; Max GPS Error: <code>&le; ${state.config.maxGpsAccuracyM}m</code>`;
     }
     const reqQr = !!state.config.requireRoomQr;
     if (els.roomKeyField) els.roomKeyField.style.display = reqQr ? "block" : "none";
-    if (els.chkRoomQr) els.chkRoomQr.style.display = reqQr ? "flex" : "none";
+    if (els.chkRoomQr) els.chkRoomQr.style.display = reqQr ? "inline-flex" : "none";
     if (els.chkRequireRoomQrToggle) els.chkRequireRoomQrToggle.checked = reqQr;
   }
 
@@ -511,7 +505,7 @@
     const tick = () => {
       const nowInfo = getLocalIstInfo();
       if (els.serverClockDisplay) {
-        els.serverClockDisplay.textContent = `${nowInfo.dayName}, ${nowInfo.dateStr} • ${nowInfo.timeFull} IST`;
+        els.serverClockDisplay.textContent = `${nowInfo.dayName.slice(0, 3)} • ${nowInfo.timeHHMM} IST`;
       }
     };
     tick();
@@ -631,22 +625,17 @@
     if (status === "inside" || status === "simulated") {
       els.locationStatusCard.classList.add(status === "simulated" ? "status-simulated" : "status-inside");
       els.gpsStatusDot.style.background = "#15803D";
-      els.gpsStatusHeadline.textContent = status === "simulated" ? "Faculty Evaluation: Building Verified" : "Verified Inside Building";
-      els.distanceMetricRow.style.display = "flex";
-      els.distanceMetricValue.textContent = `${dist}m (GPS ±${acc}m)`;
-      els.radarPin.textContent = "📍✅";
+      els.gpsStatusHeadline.textContent = status === "simulated" ? "Faculty Sim: Verified" : `GPS Verified (${dist}m)`;
+      els.distanceMetricRow.style.display = "none";
     } else if (status === "checking") {
       els.gpsStatusDot.style.background = "#B45309";
-      els.gpsStatusHeadline.textContent = "Verifying Building Coordinates...";
+      els.gpsStatusHeadline.textContent = "Checking GPS...";
       els.distanceMetricRow.style.display = "none";
-      els.radarPin.textContent = "📍🛰️";
     } else {
       els.locationStatusCard.classList.add("status-outside");
       els.gpsStatusDot.style.background = "#B91C1C";
-      els.gpsStatusHeadline.textContent = "Location Verification Failed";
-      els.distanceMetricRow.style.display = dist > 0 ? "flex" : "none";
-      els.distanceMetricValue.textContent = `${dist}m (GPS ±${acc}m)`;
-      els.radarPin.textContent = "📍⚠️";
+      els.gpsStatusHeadline.textContent = dist > 0 ? `Outside (${dist}m)` : "GPS Needed";
+      els.distanceMetricRow.style.display = "none";
     }
     els.gpsStatusDetails.textContent = detail;
   }
@@ -809,6 +798,7 @@
       if (dot) dot.textContent = "⏳";
     }
     descEl.textContent = text;
+    el.title = text;
   }
 
   function getLocalDeviceSlotConflict(slotId) {
