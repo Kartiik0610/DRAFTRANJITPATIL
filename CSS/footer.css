@@ -170,15 +170,17 @@ body {
    MAP
 ===================================================== */
 .footer-map {
+  width: 100%;
   margin-top: 14px;
   border-radius: 10px;
   overflow: hidden;
 }
 
 .footer-map iframe {
+  display: block;
   width: 100%;
   height: 180px;
-  border: none;
+  border: 0;
 }
 
 /* =====================================================
@@ -288,17 +290,26 @@ body {
 ===================================================== */
 @media (max-width: 600px) {
   .site-footer {
-    padding: 40px 16px 20px; /* Reduced top padding for mobile */
+    padding: 36px 14px 20px; /* Reduced top padding for mobile */
   }
 
   .footer-container {
-    gap: 24px; /* Reduced gap between sections */
+    grid-template-columns: 1fr;
+    gap: 18px; /* Reduced gap between sections */
   }
 
   .footer-section {
-    padding: 20px; /* Larger tap targets / more breathability */
+    padding: 18px; /* Larger tap targets / more breathability */
     border-radius: 16px;
     background: var(--bg-glass-inner); /* Enforce glass look on mobile always */
+  }
+
+  .footer-map {
+    margin-top: 12px;
+  }
+
+  .footer-map iframe {
+    height: 155px;
   }
 
   .footer-theme-row {
