@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Smart Timetable &amp; In-Class Attendance | Dr. Ranjit A. Patil</title>
+
+  <meta name="description" content="Timetable-gated, multi-course smart classroom attendance portal for Dr. Ranjit A. Patil at SVKM's Dwarkadas J. Sanghvi College of Engineering (DJSCE)." />
+  <meta name="author" content="Dr. Ranjit A. Patil" />
+
+  <!-- Shared CSS -->
+  <link rel="stylesheet" href="CSS/navbar.css?v=4" />
+  <link rel="stylesheet" href="CSS/footer.css?v=4" />
+
+  <!-- Attendance specific CSS (Supports Light iPhone Burgundy & Dark Amber) -->
+  <link rel="stylesheet" href="CSS/attendance.css?v=3" />
+
+  <!-- QR generator used ONLY inside PIN-locked Faculty Console for 1-time permanent room posters -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <!-- Layout Loader & Attendance Engine -->
+  <script defer src="JS/layout.js?v=20"></script>
+  <script defer src="JS/attendance.js?v=3"></script>
+</head>
+
+<body>
+
+  <!-- SHARED NAVBAR -->
+  <div id="header"></div>
+
+  <!-- MAIN CONTENT -->
+  <main>
+    <div class="wrapper attendance-wrapper">
+
+      <!-- =========================================================
+           1. HERO & LIVE TIMETABLE STATUS BANNER
+      ========================================================= -->
+      <section class="attendance-hero glass">
+        <div class="hero-top-stripe"></div>
+
+        <div class="hero-header-row">
+          <div class="hero-badge-row">
+            <span class="badge badge-accent">
+              <span class="pulse-indicator"></span> Timetable-Gated Attendance
+            </span>
+            <span class="badge badge-college">SVKM's DJSCE</span>
+            <span class="badge badge-term" id="termBadge">Academic Term 2026–27</span>
+          </div>
+
+          <div class="hero-utility-actions">
+            <button type="button" id="btnRefreshSchedule" class="btn-utility-pill" title="Sync latest timetable from Google Sheet">
+              <span>🔄</span> Sync Schedule
+            </button>
+            <button type="button" id="btnOpenFacultyModal" class="btn-utility-pill btn-faculty-pill" title="Faculty Console (PIN Required)">
+              <span>🛡️</span> Faculty Console
+            </button>
+          </div>
+        </div>
+
+        <h1 class="hero-title">Smart Classroom Attendance Portal</h1>
+        <p class="hero-subtitle">
+          Dr. Ranjit A. Patil &bull; Department of Mechanical Engineering
+        </p>
+
+        <!-- Live IST Server Clock + Active Lecture Strip -->
+        <div class="live-schedule-strip" id="liveScheduleStrip">
+          <div class="schedule-clock-box">
+            <span class="clock-label">IST Schedule Clock</span>
+            <strong class="clock-value" id="serverClockDisplay">Syncing...</strong>
+            <span class="clock-source" id="scheduleSourceBadge">Connecting to Sheet...</span>
+          </div>
+
+          <div class="schedule-status-box" id="activeSlotBanner">
+            <div class="slot-banner-eyebrow" id="slotBannerEyebrow">CHECKING TIMETABLE...</div>
+            <div class="slot-banner-title" id="slotBannerTitle">Loading scheduled lectures &amp; labs...</div>
+            <div class="slot-banner-meta" id="slotBannerMeta">Please wait while the faculty timetable loads.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           2. MAIN ATTENDANCE CARD (TWO COLUMN: SECURITY GATE + FORM)
+      ========================================================= -->
+      <section class="attendance-card glass" id="attendanceMainCard">
+        <div class="card-accent-stripe"></div>
+
+        <div class="card-grid">
+
+          <!-- COLUMN 1: IN-CLASS PRESENCE & SECURITY GATE -->
+          <div class="geofence-panel">
+            <div class="panel-header">
+              <span class="panel-icon">🛡️</span>
+              <div>
+                <h2 class="panel-title">In-Class Security Gate</h2>
+                <p class="panel-caption">Multi-layer verification beyond campus geofencing</p>
+              </div>
+            </div>
+
+            <div class="radar-box">
+              <div class="radar-circle radar-outer"></div>
+              <div class="radar-circle radar-middle"></div>
+              <div class="radar-circle radar-inner"></div>
+              <div class="radar-sweep"></div>
+              <div class="radar-center-pin" id="radarPin">📍</div>
+            </div>
+
+            <!-- Target Building Info -->
+            <div class="campus-target-card">
+              <div class="campus-name">SVKM's Dwarkadas J. Sanghvi College of Engineering</div>
+              <div class="campus-coords" id="geofenceMetaText">
+                Building Perimeter: <code>&le; 120m</code> &bull; Max GPS Error: <code>&le; 75m</code>
+              </div>
+            </div>
+
+            <!-- Live GPS Status Display -->
+            <div class="location-status-card" id="locationStatusCard">
+              <div class="status-indicator-row">
+                <span class="status-dot" id="gpsStatusDot"></span>
+                <span class="status-headline" id="gpsStatusHeadline">Checking Device Location...</span>
+              </div>
+              <div class="status-details" id="gpsStatusDetails">
+                Click "Verify Building Location" to run a 2-sample GPS precision check.
+              </div>
+              <div class="distance-metric-row" id="distanceMetricRow" style="display: none;">
+                <span class="metric-label">Distance &amp; Accuracy:</span>
+                <span class="metric-value" id="distanceMetricValue">0 m</span>
+              </div>
+            </div>
+
+            <!-- Verify Location Button (No public bypass button on student UI) -->
+            <div class="location-btn-row">
+              <button type="button" id="btnVerifyLocation" class="btn-verify-location">
+                <span class="btn-icon">🛰️</span>
+                <span class="btn-text">Verify Building Location (High-Accuracy GPS)</span>
+              </button>
+            </div>
+
+            <!-- 5-Layer Security Gate Checklist -->
+            <div class="security-checklist" id="securityChecklist">
+              <div class="sec-check-title">Live Verification Parameters</div>
+
+              <div class="sec-check-item" id="chkTimetable">
+                <span class="sec-dot">⏳</span>
+                <div class="sec-text">
+                  <strong>1. Faculty Timetable Window</strong>
+                  <small id="chkTimetableDesc">Checking scheduled day &amp; time...</small>
+                </div>
+              </div>
+
+              <div class="sec-check-item" id="chkGps">
+                <span class="sec-dot">⏳</span>
+                <div class="sec-text">
+                  <strong>2. Building Geofence &amp; GPS Precision</strong>
+                  <small id="chkGpsDesc">Waiting for GPS lock...</small>
+                </div>
+              </div>
+
+              <div class="sec-check-item" id="chkEnrollment">
+                <span class="sec-dot">⏳</span>
+                <div class="sec-text">
+                  <strong>3. Multi-Course Enrollment Match</strong>
+                  <small id="chkEnrollmentDesc">Enter SAP ID or Roll No to resolve course</small>
+                </div>
+              </div>
+
+              <div class="sec-check-item" id="chkDevice">
+                <span class="sec-dot">⏳</span>
+                <div class="sec-text">
+                  <strong>4. 1-Device-1-Student Slot Lock</strong>
+                  <small id="chkDeviceDesc">Generating device integrity token...</small>
+                </div>
+              </div>
+
+              <div class="sec-check-item" id="chkRoomQr" style="display: none;">
+                <span class="sec-dot">⏳</span>
+                <div class="sec-text">
+                  <strong>5. Permanent Classroom QR / Key</strong>
+                  <small id="chkRoomQrDesc">Required for this classroom</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COLUMN 2: STUDENT CHECK-IN & 2-COURSE RESOLVER -->
+          <div class="form-panel">
+            <div class="panel-header">
+              <span class="panel-icon">📝</span>
+              <div>
+                <h2 class="panel-title">Mark Lecture / Lab Attendance</h2>
+                <p class="panel-caption">Automatically locks to your currently scheduled course</p>
+              </div>
+            </div>
+
+            <!-- Status Alert Box -->
+            <div id="attendanceAlert" class="attendance-alert" style="display: none;">
+              <span id="alertIcon" class="alert-icon">ℹ️</span>
+              <div id="alertMessage" class="alert-message"></div>
+            </div>
+
+            <form id="attendanceForm" onsubmit="return false;">
+
+              <!-- SAP ID & Roll Number Row -->
+              <div class="form-two-col">
+                <div class="form-field">
+                  <label for="attSapInput" class="field-label">
+                    <span class="field-icon">🆔</span> Student SAP ID <span class="required">*</span>
+                  </label>
+                  <div class="input-wrapper">
+                    <input
+                      type="text"
+                      id="attSapInput"
+                      class="form-input"
+                      placeholder="e.g. 60005250183"
+                      maxlength="20"
+                      autocomplete="off"
+                      required
+                    />
+                    <button type="button" class="input-clear-btn" id="attClearSapBtn">&times;</button>
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label for="attRollInput" class="field-label">
+                    <span class="field-icon">🎫</span> Class Roll No. <span class="required">*</span>
+                  </label>
+                  <div class="input-wrapper">
+                    <input
+                      type="text"
+                      id="attRollInput"
+                      class="form-input"
+                      placeholder="e.g. M142"
+                      maxlength="15"
+                      autocomplete="off"
+                      required
+                    />
+                    <button type="button" class="input-clear-btn" id="attClearRollBtn">&times;</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Verified Student & Multi-Course Enrollment Card -->
+              <div id="grVerifiedBadge" class="gr-verified-card" style="display: none;">
+                <div class="gr-top-row">
+                  <span class="gr-icon">👤</span>
+                  <div class="gr-text-group">
+                    <div class="gr-name-line">
+                      <span class="gr-prefix">Registered Student (G.R.):</span>
+                      <strong id="grStudentName" class="gr-student-name">—</strong>
+                    </div>
+                    <div class="gr-meta-line" id="grStudentMeta">SAP: — | Roll: — | Sem: — | Batch: —</div>
+                  </div>
+                </div>
+
+                <!-- Enrolled Courses Pills (Handles 2+ courses per faculty!) -->
+                <div class="enrolled-courses-box">
+                  <div class="enrolled-courses-label">Your Enrolled Courses with Dr. Patil:</div>
+                  <div class="enrolled-courses-pills" id="enrolledCoursesPills"></div>
+                </div>
+              </div>
+
+              <!-- Auto-Resolved Active Lecture / Course Selector -->
+              <div class="form-field">
+                <label for="attSlotSelect" class="field-label">
+                  <span class="field-icon">📚</span> Active Scheduled Class <span class="required">*</span>
+                </label>
+                <div class="input-wrapper select-wrapper">
+                  <select id="attSlotSelect" class="form-input form-select">
+                    <option value="">Waiting for active timetable slot...</option>
+                  </select>
+                </div>
+                <span class="field-hint" id="slotSelectHint">
+                  Only courses you are enrolled in AND currently scheduled on Dr. Patil's timetable can be marked.
+                </span>
+              </div>
+
+              <!-- Optional / Required Static Room Key (Permanent Wall QR) -->
+              <div class="form-field" id="roomKeyField" style="display: none;">
+                <label for="attRoomKeyInput" class="field-label">
+                  <span class="field-icon">🏫</span> Classroom Wall QR / Room Key <span class="required">*</span>
+                </label>
+                <div class="input-wrapper">
+                  <input
+                    type="text"
+                    id="attRoomKeyInput"
+                    class="form-input"
+                    placeholder="Scan classroom wall QR or enter Room Key (e.g. DJS-CR304)"
+                    maxlength="32"
+                    autocomplete="off"
+                  />
+                </div>
+                <span class="field-hint">Static room poster inside the classroom — no daily teacher QR needed.</span>
+              </div>
+
+              <!-- Action Button Row -->
+              <div class="form-actions-row">
+                <button type="button" id="btnSubmitAttendance" class="btn-submit-att" disabled>
+                  <span class="btn-icon">✅</span>
+                  <span class="btn-text">Mark Attendance as Present</span>
+                  <span class="btn-spinner" style="display: none;"></span>
+                </button>
+
+                <button type="button" id="btnResetAttForm" class="btn-reset-att">
+                  <span class="btn-icon">↺</span>
+                  <span class="btn-text">Reset</span>
+                </button>
+              </div>
+
+              <div class="geofence-lock-notice" id="geofenceLockNotice">
+                🔒 Attendance is locked until timetable, GPS building perimeter, and student enrollment checks pass.
+              </div>
+
+            </form>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- =========================================================
+           3. DIGITAL CONFIRMATION RECEIPT (SHOWN AFTER SUCCESS)
+      ========================================================= -->
+      <section class="attendance-receipt-card glass" id="attendanceReceiptSection" style="display: none;">
+        <div class="receipt-header">
+          <div class="receipt-badge-present" id="rcptStatusBadge">
+            <span class="check-icon">✓</span> MARKED AS PRESENT
+          </div>
+          <h2 class="receipt-title">Classroom Attendance Verified &amp; Recorded</h2>
+          <p class="receipt-subtitle">Dwarkadas J. Sanghvi College of Engineering &bull; Autonomous College Affiliated to University of Mumbai</p>
+        </div>
+
+        <div class="receipt-body">
+          <div class="receipt-grid">
+            <div class="receipt-item">
+              <span class="item-label">Student Name (from G.R.):</span>
+              <strong class="item-value student-name-highlight" id="rcptStudentName">—</strong>
+            </div>
+            <div class="receipt-item">
+              <span class="item-label">SAP Number / Roll No:</span>
+              <strong class="item-value" id="rcptSapRoll">—</strong>
+            </div>
+            <div class="receipt-item">
+              <span class="item-label">Course &amp; Code:</span>
+              <strong class="item-value" id="rcptCourseName">—</strong>
+            </div>
+            <div class="receipt-item">
+              <span class="item-label">Scheduled Slot &amp; Room:</span>
+              <strong class="item-value" id="rcptSlotRoom">—</strong>
+            </div>
+            <div class="receipt-item">
+              <span class="item-label">Verification Proof:</span>
+              <span class="item-value campus-verified-tag" id="rcptProofTag">—</span>
+            </div>
+            <div class="receipt-item">
+              <span class="item-label">Course Attendance Standing:</span>
+              <strong class="item-value" id="rcptStanding">—</strong>
+            </div>
+            <div class="receipt-item">
+              <span class="item-label">Academic Semester:</span>
+              <span class="item-value" id="rcptSemester">—</span>
+            </div>
+            <div class="receipt-item">
+              <span class="item-label">IST Timestamp:</span>
+              <span class="item-value" id="rcptTimestamp">—</span>
+            </div>
+          </div>
+
+          <div class="sheet-sync-box">
+            <span class="sync-icon">📊</span>
+            <div class="sync-text" id="rcptSyncMessage">
+              <strong>Recorded to Google Sheet:</strong> Logged in <code>Attendance record</code> &amp; updated in <code>Course Summary</code>.
+            </div>
+          </div>
+
+          <div class="receipt-actions">
+            <a href="rubrics.html" class="btn-receipt-action btn-go-rubrics">
+              <span>📋</span> View Rubrics Portal
+            </a>
+            <button type="button" class="btn-receipt-action btn-print-receipt" onclick="window.print()">
+              <span>🖨️</span> Print / Save Receipt
+            </button>
+            <button type="button" class="btn-receipt-action btn-new-attendance" id="btnMarkAnother">
+              <span>↺</span> Done / New Check-In
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           4. FACULTY WEEKLY TIMETABLE VIEW
+      ========================================================= -->
+      <section class="timetable-section glass" id="timetableSection">
+        <div class="timetable-header">
+          <div>
+            <h2 class="timetable-title">📅 Dr. Patil's Weekly Lecture &amp; Lab Schedule</h2>
+            <p class="timetable-sub">Attendance opens automatically during each scheduled time window—no daily QR needed.</p>
+          </div>
+          <div class="timetable-filters">
+            <select id="ttDayFilter" class="form-input form-select tt-filter-select">
+              <option value="TODAY">Today Only</option>
+              <option value="ALL" selected>All Days (Mon–Sat)</option>
+              <option value="Monday">Monday</option>
+              <option value="Tuesday">Tuesday</option>
+              <option value="Wednesday">Wednesday</option>
+              <option value="Thursday">Thursday</option>
+              <option value="Friday">Friday</option>
+              <option value="Saturday">Saturday</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="timetable-grid" id="timetableGrid">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- Institutional Address -->
+      <footer class="official-footer-address">
+        <p>PLOT NO.U-15, JUHU SCHEME, BHAKTIVEDANTA SWAMI MARG, VILE PARLE (WEST), MUMBAI-400 056</p>
+        <p class="footer-contact-line">Tel.: +91 022 4233 5000 / 2610 7010 &bull; Email: info@djsce.ac.in &bull; Website: www.djsce.ac.in</p>
+      </footer>
+
+    </div>
+  </main>
+
+  <!-- =========================================================
+       5. PIN-PROTECTED FACULTY CONSOLE MODAL
+  ========================================================= -->
+  <div id="facultyModal" class="faculty-modal-backdrop" style="display: none;">
+    <div class="faculty-modal-shell glass">
+      <div class="faculty-modal-header">
+        <div>
+          <h2 class="faculty-modal-title">🛡️ Faculty Attendance Console</h2>
+          <p class="faculty-modal-sub">Live class audit, sheet setup, overrides &amp; 1-time permanent room posters</p>
+        </div>
+        <button type="button" id="btnCloseFacultyModal" class="faculty-close-btn">&times;</button>
+      </div>
+
+      <!-- PIN Gate -->
+      <div id="facultyPinGate" class="faculty-pin-gate">
+        <p class="pin-gate-desc">Enter Faculty PIN (configured in Google Sheet <code>Config</code> tab, default <code>2026</code>).</p>
+        <div class="pin-input-row">
+          <input type="password" id="facultyPinInput" class="form-input" placeholder="Enter Faculty PIN" maxlength="20" />
+          <button type="button" id="btnVerifyFacultyPin" class="btn-submit-att">Unlock Console</button>
+        </div>
+        <div id="facultyPinError" class="pin-error-text" style="display: none;"></div>
+      </div>
+
+      <!-- Unlocked Console Body -->
+      <div id="facultyConsoleBody" style="display: none;">
+        <div class="faculty-tabs">
+          <button type="button" class="faculty-tab active" data-tab="audit">Live Audit &amp; Overrides</button>
+          <button type="button" class="faculty-tab" data-tab="config">Sheet Setup &amp; Security</button>
+          <button type="button" class="faculty-tab" data-tab="posters">1-Time Room QR Posters</button>
+        </div>
+
+        <!-- TAB 1: AUDIT & OVERRIDES -->
+        <div class="faculty-tab-pane active" id="tabAudit">
+          <div class="faculty-kpi-row">
+            <div class="kpi-card">
+              <span class="kpi-label">Records Loaded</span>
+              <strong class="kpi-val" id="kpiTotalMarks">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Marked Today</span>
+              <strong class="kpi-val" id="kpiTodayMarks">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Late / Override</span>
+              <strong class="kpi-val" id="kpiFlaggedMarks">0</strong>
+            </div>
+          </div>
+
+          <!-- Quick Faculty Manual Override -->
+          <div class="faculty-override-box">
+            <h3>Manual Faculty Override (Mark Absent / Late Student)</h3>
+            <div class="override-grid">
+              <input type="text" id="ovSapInput" class="form-input" placeholder="SAP ID or Roll No (e.g. M142)" />
+              <select id="ovSlotSelect" class="form-input form-select"></select>
+              <button type="button" id="btnFacultyOverrideMark" class="btn-verify-location">Mark Present (Override)</button>
+            </div>
+          </div>
+
+          <div class="faculty-records-toolbar">
+            <input type="text" id="facultySearchInput" class="form-input" placeholder="Filter by SAP, Roll, Name, Course, Date..." />
+            <button type="button" id="btnRefreshFacultyData" class="btn-utility-pill">🔄 Refresh</button>
+          </div>
+
+          <div class="faculty-table-wrap">
+            <table class="faculty-table">
+              <thead>
+                <tr>
+                  <th>Date &amp; Slot</th>
+                  <th>Student</th>
+                  <th>Course</th>
+                  <th>Proof / Dist</th>
+                  <th>Flag</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="facultyRecordsBody">
+                <tr><td colspan="6" style="text-align:center;">Unlock to load records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 2: SHEET SETUP & CONFIG -->
+        <div class="faculty-tab-pane" id="tabConfig" style="display: none;">
+          <div class="config-card-box">
+            <h3>Google Sheet Auto-Setup</h3>
+            <p>Emptied your Google Sheet? Click below to automatically create all 5 tabs (<code>Config</code>, <code>G.R.</code>, <code>Timetable</code>, <code>Attendance record</code>, <code>Course Summary</code>) with headers and starter rows.</p>
+            <button type="button" id="btnSetupSheetsRemote" class="btn-submit-att">⚡ Initialize / Reset All 5 Sheet Tabs</button>
+            <div id="remoteSetupStatus" class="remote-status-msg"></div>
+          </div>
+
+          <div class="config-card-box">
+            <h3>Security &amp; Testing Controls</h3>
+            <div class="config-toggle-row">
+              <label>
+                <input type="checkbox" id="chkRequireRoomQrToggle" />
+                Require Static Classroom Wall QR Key for Check-In (<code>REQUIRE_ROOM_QR</code>)
+              </label>
+              <button type="button" id="btnSaveRoomQrSetting" class="btn-utility-pill">Save to Sheet</button>
+            </div>
+
+            <div class="config-toggle-row" style="margin-top: 12px;">
+              <label>
+                <input type="checkbox" id="chkFacultySimToggle" />
+                Faculty Evaluation Mode: Simulate Building GPS Perimeter (Only visible to Faculty)
+              </label>
+            </div>
+          </div>
+
+          <div class="config-card-box">
+            <h3>Apps Script Webhook URL</h3>
+            <div class="pin-input-row">
+              <input type="url" id="facultyScriptUrlInput" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
+              <button type="button" id="btnSaveScriptUrl" class="btn-utility-pill">Save &amp; Sync</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: PERMANENT 1-TIME ROOM QR POSTERS -->
+        <div class="faculty-tab-pane" id="tabPosters" style="display: none;">
+          <div class="posters-toolbar">
+            <p>Print once per semester and paste on each classroom door/podium. <strong>No daily QR generation needed.</strong></p>
+            <button type="button" id="btnPrintRoomPosters" class="btn-verify-location">🖨️ Print Room Posters</button>
+          </div>
+          <div class="posters-grid" id="roomPostersGrid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHARED FOOTER -->
+  <div id="footer"></div>
+
+</body>
+</html>

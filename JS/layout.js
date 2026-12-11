@@ -5,7 +5,7 @@
 async function loadLayout() {
 
   /* ---------------- HEADER ---------------- */
-  const headerHTML = await fetch("PARTIALS/navbar.html").then(r => r.text());
+  const headerHTML = await fetch("PARTIALS/navbar.html?v=" + new Date().getTime()).then(r => r.text());
   document.getElementById("header").innerHTML = headerHTML;
 
   // ✅ Load navbar.js AFTER header is in DOM
